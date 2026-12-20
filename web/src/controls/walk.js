@@ -55,8 +55,26 @@ export function createWalk({ camera, dom, frame, collider, touch }) {
     camera.quaternion.setFromEuler(euler);
   }
 
+  // First person: the camera is the eye. Third person: the camera floats behind and above the
+  // student, pulled in so that it never ends up behind a wall.
+  let third = W.thirdPerson;
+  const eye = new THREE.Vector3();
+  const back = new THREE.Vector3();
   function place() {
-    camera.position.copy(frame.toThree(pos[0], pos[1], floor + CONFIG.floorThickness + W.eyeHeight));
+    eye.copy(frame.toThree(pos[0], pos[1], floor + CONFIG.floorThickness + W.eyeHeight));
+    if (!third) { camera.position.copy(eye); return; }
+    camera.getWorldDirection(back);
+    const side = new THREE.Vector3(-back.z, 0, back.x).normalize().multiplyScalar(W.shoulder);   // over the right shoulder
+    const offset = back.multiplyScalar(-W.followDistance).add(side);
+    const head = eye.clone().add(new THREE.Vector3(0, W.followLift - 0.15, 0));
+    // shrink the whole offset until the camera is clear of every wall (checked in plan view)
+    let k = 1;
+    for (; k > 0; k -= 0.05) {
+      const [qx, qy] = frame.toData(head.clone().addScaledVector(offset, k));
+      if (!collider.crosses(pos[0], pos[1], qx, qy) && !collider.insideSolid(qx, qy) && collider.clearance(qx, qy, 0.2) > 0.12) break;
+    }
+    camera.position.copy(head).addScaledVector(offset, Math.max(0, k));
+    camera.position.y = Math.max(camera.position.y, floor + CONFIG.floorThickness + 0.5);
   }
 
   // one physics step with an explicit input (used by the loop and by tests)
@@ -86,7 +104,9 @@ export function createWalk({ camera, dom, frame, collider, touch }) {
     get active() { return active; },
     get pos() { return pos; },
     get floor() { return floor; },
-    get eyeY() { return camera.position.y; },
+    get eyeY() { return floor + CONFIG.floorThickness + W.eyeHeight; },
+    get thirdPerson() { return third; },
+    setThirdPerson(on) { third = on; if (active) place(); },
     on(name, f) { listeners[name].push(f); },
     look,
     step,
@@ -95,7 +115,11 @@ export function createWalk({ camera, dom, frame, collider, touch }) {
       pos = collider.resolve(p[0], p[1]);
       floor = collider.floorAt(pos[0], pos[1]);
       place();
-      if (lookAt) camera.lookAt(frame.toThree(lookAt[0], lookAt[1], floor + CONFIG.floorThickness + W.eyeHeight - 0.15));
+      if (lookAt) {
+        camera.position.copy(frame.toThree(pos[0], pos[1], floor + CONFIG.floorThickness + W.eyeHeight));
+        camera.lookAt(frame.toThree(lookAt[0], lookAt[1], floor + CONFIG.floorThickness + W.eyeHeight - 0.15));
+      }
+      place();
       active = true;
     },
     stop() {

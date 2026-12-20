@@ -3,7 +3,9 @@
   --muted: #5f6670;
   --panel: rgba(255, 255, 255, 0.9);
   --line: rgba(31, 35, 40, 0.12);
-  --accent: #1c5cab;
+  --accent: #a8192e;          /* Chinese red */
+  --gold: #c9a227;
+  --ink-dark: #15161a;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--ink);
 }
@@ -13,10 +15,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #eef1f4; }
 #app, #app canvas { position: fixed; inset: 0; display: block; touch-action: none; }
 
 #title {
-  position: fixed; top: 14px; left: 14px; padding: 10px 14px;
+  position: fixed; top: 14px; left: 14px; padding: 10px 14px 10px 60px; min-height: 58px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
   backdrop-filter: blur(6px); pointer-events: none;
 }
+#title .emblem { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); }
 #title h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: 0.01em; }
 #title p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
 
@@ -147,6 +150,7 @@ body:not(.walking) #route-panel { top: 62px; }
   font: inherit; font-size: 11.5px; padding: 4px 8px; border-radius: 999px; cursor: pointer;
   border: 1px solid #16b45a; background: #e8f8ee; color: #0d6b36;
 }
+#ways-list button:disabled { opacity: 0.35; cursor: not-allowed; }
 #ways-list button[aria-pressed="true"] { border-color: #d0322b; background: #fdecea; color: #a1231d; text-decoration: line-through; }
 #evac-impact { margin: 8px 0; line-height: 1.4; }
 #evac-impact:empty, #sim-status:empty { display: none; }
@@ -209,8 +213,7 @@ body.intro #route-panel, body.intro #labels, body.intro #tooltip { display: none
 }
 #intro-caption.pop { animation: pop 0.5s ease-out; }
 @keyframes pop { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
-#intro-step { font-size: 12px; font-weight: 700; color: #8fc1ff; white-space: nowrap; }
-#intro-text { font-size: 16px; font-weight: 600; }
+
 #intro-skip {
   position: fixed; right: 16px; top: 16px; font: inherit; font-size: 13px; padding: 7px 12px; border-radius: 8px;
   border: 1px solid var(--line); background: var(--panel); cursor: pointer;
@@ -232,7 +235,51 @@ body.intro #route-panel, body.intro #labels, body.intro #tooltip { display: none
   #route-panel, body:not(.walking) #route-panel { top: 124px; bottom: auto; width: calc(100vw - 20px); }
   #hud-help { display: none; }
   #title { top: 10px; left: 10px; padding: 8px 10px; }
-  #title h1 { font-size: 14px; }
+  #title .emblem { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); }
+#title h1 { font-size: 14px; }
   #toolbar { top: auto; bottom: 10px; right: 10px; left: 10px; }
   #toolbar button { font-size: 12px; padding: 6px 9px; }
 }
+
+/* ---- cinematic intro ------------------------------------------------------ */
+.letterbox { position: fixed; left: 0; right: 0; height: 0; background: #000; z-index: 6; transition: height 0.9s ease; pointer-events: none; }
+.letterbox.top { top: 0; } .letterbox.bottom { bottom: 0; }
+body.intro .letterbox { height: 9vh; }
+body.intro #title { display: none; }
+#intro-caption {
+  z-index: 7; bottom: calc(9vh + 22px); background: rgba(12, 12, 14, 0.78); border: 1px solid rgba(201, 162, 39, 0.35);
+  gap: 16px; padding: 14px 22px;
+}
+#intro-step { font-size: 26px; font-weight: 800; color: var(--gold); letter-spacing: 0.04em; }
+#intro-head { display: block; font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: #f0d79a; }
+#intro-text { font-size: 17px; font-weight: 600; }
+#intro-skip { z-index: 7; top: calc(9vh + 14px); }
+#intro-title::before {
+  content: ""; position: fixed; inset: -50vh -50vw; z-index: -1;
+  background: radial-gradient(ellipse at center, rgba(10, 10, 12, 0.62) 0%, rgba(10, 10, 12, 0.25) 35%, rgba(10, 10, 12, 0) 60%);
+}
+#intro-title {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 7; text-align: center; color: #fff;
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.55); animation: titleIn 1.2s ease-out; pointer-events: none;
+}
+#intro-title h2 { margin: 10px 0 4px; font-size: clamp(26px, 5vw, 56px); letter-spacing: 0.02em; }
+#intro-title p { margin: 0; font-size: clamp(13px, 1.8vw, 20px); color: #f0d79a; letter-spacing: 0.12em; text-transform: uppercase; }
+@keyframes titleIn { from { opacity: 0; letter-spacing: 0.3em; } to { opacity: 1; } }
+
+/* ---- start screen --------------------------------------------------------- */
+#start { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: #0d0d10; }
+#start .ink { position: absolute; inset: 0; pointer-events: none; background-size: cover; background-position: center;
+  filter: sepia(0.25) brightness(0.55); }
+#start .ink::after { content: ""; position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 45%, rgba(20, 8, 10, 0.35), rgba(8, 8, 10, 0.88) 75%); }
+body.starting #labels, body.starting #toolbar, body.starting #search, body.starting #minimap, body.starting #title { visibility: hidden; }
+#start .panel { position: relative; display: grid; justify-items: center; gap: 10px; text-align: center; color: #fff; padding: 24px; max-width: 640px; }
+#start h2 { margin: 6px 0 0; font-size: clamp(28px, 5.5vw, 54px); letter-spacing: 0.02em; }
+#start p { margin: 0 0 10px; color: #e9dcc0; line-height: 1.55; font-size: clamp(14px, 1.7vw, 17px); }
+#start-go {
+  font: inherit; font-size: 18px; font-weight: 700; padding: 13px 34px; border-radius: 999px; cursor: pointer;
+  background: var(--accent); color: #fff; border: 1px solid var(--gold); box-shadow: 0 8px 30px rgba(168, 25, 46, 0.5);
+}
+#start-go:hover { filter: brightness(1.1); }
+#start .link { font: inherit; background: none; border: 0; color: #f0d79a; cursor: pointer; font-size: 14px; }
+#start small { color: #9d9486; font-size: 12px; margin-top: 6px; }

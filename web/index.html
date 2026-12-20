@@ -13,6 +13,7 @@
   <div id="app"></div>
 
   <header id="title">
+    <img class="emblem" src="/emblem.svg" alt="" width="38" height="38" />
     <h1>ECU Building A · 1st Floor</h1>
     <p>Generated from indoor vector data · <button id="intro-replay" class="link">▶ how it's built</button></p>
   </header>
@@ -51,11 +52,13 @@
     </span>
     <button id="btn-cutaway" aria-pressed="false">Cutaway</button>
     <button id="btn-floors" aria-pressed="false">Floors: Realistic</button>
+    <button id="btn-stepfree" aria-pressed="false" title="Step-free routes: avoid stairs, use exits at ground level">♿ Step-free</button>
     <button id="btn-network" aria-pressed="false">Network</button>
     <button id="btn-evac" aria-pressed="false">Evacuation view</button>
     <button id="btn-labels" aria-pressed="true">Labels</button>
     <button id="btn-plan" aria-pressed="false">Source plan</button>
     <button id="btn-about">About</button>
+    <button id="btn-full" title="Full screen" aria-label="Full screen">⛶</button>
   </nav>
 
   <div id="tooltip" hidden></div>
@@ -82,6 +85,7 @@
     <div id="hud-actions">
       <button id="hud-exit">Nearest exit <kbd>E</kbd></button>
       <button id="hud-find">Find <kbd>F</kbd></button>
+      <button id="hud-view">First person</button>
     </div>
     <div id="crosshair"></div>
   </div>
@@ -89,7 +93,7 @@
   <div id="walk-overlay" hidden>
     <button id="walk-start">
       <strong id="walk-start-title">Click to walk</strong>
-      <span id="walk-start-help">Mouse to look · WASD / arrows to move · Shift to run · Esc to leave</span>
+      <span id="walk-start-help">Mouse to look · WASD / arrows to move · Shift to run · V first/third person · Esc to leave</span>
     </button>
   </div>
 
@@ -142,18 +146,45 @@
           On a phone: left thumb moves, right thumb looks.</li>
       </ul>
 
+      <h3>Step-free routes</h3>
+      <p>The <strong>♿ Step-free</strong> button routes without stairs, to the exits at ground level only. It shows how much
+        farther safety is without stairs: the average walk to a way out rises from <strong>9.8 m</strong> to
+        <strong>22.1 m</strong>, and from Room A113 it rises from 4.8 m to 39.2 m. The exits are assumed to be at ground
+        level (the plaque does not say).</p>
+
       <h3>Credits</h3>
       <p>Mohamed Soliman Dawood · Data Science, ECU.<br />
         Built on Assignment 1, <em>Vector Spatial Indoor Mapping</em> (Python · GeoPandas · Shapely · NetworkX).
-        3D with three.js. Source plan: the "1st Floor Building A" wall plaque.</p>
+        3D with three.js. Source plan: the "1st Floor Building A" wall plaque.<br />
+        The seal emblem, the ink-wash mural and the lanterns are original artwork made for this project.<br />
+        <em>Student project: not an official university website.</em></p>
     </div>
   </div>
 
+  <div class="letterbox top"></div><div class="letterbox bottom"></div>
   <div id="intro-caption" hidden aria-live="polite">
     <span id="intro-step"></span>
-    <span id="intro-text"></span>
+    <div><strong id="intro-head"></strong><span id="intro-text"></span></div>
+  </div>
+  <div id="intro-title" hidden>
+    <img src="/emblem.svg" alt="" width="64" height="64" />
+    <h2>ECU Building A · 1st Floor</h2>
+    <p>Generated from indoor vector data</p>
   </div>
   <button id="intro-skip" hidden>Skip intro ›</button>
+
+  <div id="start" hidden>
+    <div class="ink"></div>
+    <div class="panel">
+      <img src="/emblem.svg" alt="" width="84" height="84" />
+      <h2>ECU Building A · 1st Floor</h2>
+      <p>A walkable 3D building, generated automatically from indoor vector data.<br />
+        Find any room · walk through it · see the shortest way out.</p>
+      <button id="start-go">▶ Start</button>
+      <button id="start-skip" class="link">Skip the intro ›</button>
+      <small>Plays full screen · about 16 seconds · student project</small>
+    </div>
+  </div>
 
   <div id="loading">
     <div class="box">

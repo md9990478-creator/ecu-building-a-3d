@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Original seal-style emblem (not an official logo): a red chop seal with the floor plan -->
+  <rect x="2" y="2" width="60" height="60" rx="9" fill="#a8192e"/>
+  <rect x="7" y="7" width="50" height="50" rx="5" fill="none" stroke="#f6e7c8" stroke-width="2.2"/>
+  <path d="M13 22l5-5h9v12l-4 4h-6l-4-4z" fill="#f6e7c8"/>
+  <path d="M29 17h22v6h-5v6h5v18h-9V36h-6v11h-7V29h-2v-6h2z" fill="#f6e7c8"/>
+  <path d="M13 36h14v11h-6v-6h-8z" fill="#f6e7c8"/>
+  <circle cx="51" cy="13" r="2.4" fill="#d9b25a"/>
+</svg>

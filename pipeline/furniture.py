@@ -45,6 +45,9 @@ CATALOG = {
     "elevator_door":   (1.00, 0.10, 2.20, "door", True),
     "door_frame":      (1.80, 0.30, 2.30, "door", False),
     "door_leaf":       (0.96, 0.04, 2.15, "door", False),
+    "lantern":         (0.50, 0.50, 0.75, "hang", False),
+    "lantern_post":    (0.45, 0.45, 2.40, "floor", True),
+    "mural":           (6.00, 0.03, 1.80, "wall", False),
     "call_panel":      (0.14, 0.03, 0.30, "wall", False),
     "cabinet":         (0.80, 0.45, 2.00, "wall_floor", True),
     "server_rack":     (0.60, 1.00, 2.00, "wall_floor", True),
@@ -656,6 +659,30 @@ class Layout:
                 self.add({"type": "door_leaf", "space": d["connects_to"], "pos": ctr,
                           "rot": math.atan2(e[1], e[0]), "size": [lw - 0.04, 0.04, 2.15]})
 
+    def decor(self):
+        """A touch of China: a row of red lanterns down the main corridor, lantern posts in the
+        courtyards and an ink-wash mural on the lecture hall's corridor wall (original artwork)."""
+        spine = self.L.lines.set_index("name").geometry["Main Corridor Spine"]
+        y = spine.coords[0][1]
+        x0, x1 = spine.bounds[0], spine.bounds[2]
+        for x in np.arange(x0 + 3.0, x1 - 2.0, C.LANTERN_SPACING):
+            space = self.space_at((x, y))
+            if space:
+                self.add({"type": "lantern", "space": space, "pos": (x, y), "rot": 0.0, "z": C.LANTERN_Z})
+        for court in ("Courtyard (West)", "Courtyard (East)"):
+            self.along_walls(court, "lantern_post", 2, spread=[i["pos"] for i in self.items if i["space"] == court])
+        # mural: centred on the corridor face of the lecture hall's south wall
+        hall = self.P["Lecture Hall A1"]
+        cs = list(hall.exterior.coords)
+        miny = hall.bounds[1]
+        a, b = next((p, q) for p, q in zip(cs[:-1], cs[1:]) if abs(p[1] - miny) < 1e-6 and abs(q[1] - miny) < 1e-6)
+        mid = np.array(((a[0] + b[0]) / 2, miny))
+        width = min(C.MURAL_W, abs(b[0] - a[0]) - 0.6)
+        d = {"pos": list(mid), "dir": [1.0, 0.0], "width": 0.0}
+        t = self.wall_face(mid, np.array((1.0, 0.0)), np.array((0.0, -1.0)), 0.0)
+        self.try_add({"type": "mural", "space": "Main Corridor", "pos": mid + np.array((0.0, -(t + 0.016))),
+                      "rot": rot_of(np.array((0.0, -1.0))), "z": C.MURAL_Z, "size": [width, 0.03, C.MURAL_H]})
+
     # =========================================================================
     def build(self):
         kind_fn = {"classroom": self.classroom, "meeting": self.meeting, "wc": self.wc, "elevator": self.elevator,
@@ -671,6 +698,7 @@ class Layout:
                 kind_fn[k](name)
         self.corridors()
         self.door_leaves()
+        self.decor()
         return self
 
 

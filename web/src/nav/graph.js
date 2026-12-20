@@ -14,7 +14,11 @@ export function createGraph(scene) {
   // Ways out closed in the "what if" view. A blocked way out is no longer a destination, but its node
   // can still be walked through (e.g. Room A113's door opens onto the landing of the SE stairwell).
   const blocked = new Set();
-  const open = () => allWaysOut.filter((id) => !blocked.has(id));
+  // Step-free mode: only the building exits (at grade) count as ways out; stairs do not.
+  // Stair-entry nodes stay walkable: they are the flat landings in front of the flights.
+  let stepFree = false;
+  const open = () => allWaysOut.filter((id) => !blocked.has(id) && (!stepFree || nodes.get(id).type === 'Exit'));
+  const doorWidth = new Map(scene.doors.map((d) => [d.name, d.width]));
   const doorsOf = (space) => scene.doors.filter((d) => d.connects_to === space).map((d) => d.name);
 
   // sources: Map(nodeId -> initial distance). Returns dist, prev, and the source each node came from.
@@ -91,12 +95,17 @@ export function createGraph(scene) {
     const pts = [...start.prefix(ids[0]), ...ids.map((id) => nodes.get(id).pos)];
     // drop duplicate consecutive points
     const clean = pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 1e-6);
-    return { ids, points: clean, length: dist.get(target), target };
+    // narrowest door on the way (doors the route passes through, plus the start door)
+    const widths = ids.filter((id) => doorWidth.has(id) && nodes.get(id).type !== 'Stair Entry').map((id) => doorWidth.get(id));
+    return { ids, points: clean, length: dist.get(target), target, narrowest: widths.length ? Math.min(...widths) : null, stepFree };
   }
 
   return {
     nodes, edges, doorsOf, dijkstra, snap, pathTo,
     get waysOut() { return new Set(open()); },
+    get stepFree() { return stepFree; },
+    setStepFree(on) { stepFree = on; },
+    openWaysOut: open,
     allWaysOut,
     blocked,
     setBlocked(id, on) { if (on) blocked.add(id); else blocked.delete(id); },

@@ -119,6 +119,10 @@ def build_scene():
                   for t in F.tiers for p in parts(t["geom"])],
         "pits": [{"space": p["space"], "depth": r(p["depth"]), **poly_json(p["geom"])} for p in F.pits],
         "checks": {"evac": evac, "evacMean": round(float(L.evac["walk_m"].mean()), 1),
+                   "evacStepFree": [{"space": x.space, "door": x.door, "way_out": x.nearest_way_out, "walk_m": float(x.walk_m)}
+                                    for x in L.evac_step_free.itertuples()],
+                   "evacStepFreeMean": round(float(L.evac_step_free["walk_m"].mean()), 1),
+                   "minDoorWidth": float(min(d["width"] for d in W.doors if d["type"] != "Stair Entry")),
                    "networkLength": round(float(L.lines["length_m"].sum()), 1)},
     }
 

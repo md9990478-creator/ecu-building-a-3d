@@ -7,12 +7,14 @@ import { buildWalls } from './build/walls.js';
 import { buildPlan } from './build/plan.js';
 import { buildTiers } from './build/tiers.js';
 import { buildSigns } from './build/signs.js';
+import { buildMurals, paintMural } from './build/mural.js';
 import { buildFurniture } from './furniture/index.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { shapeOf } from './build/geo.js';
 import { createOverview } from './controls/overview.js';
 import { buildCollider } from './controls/collision.js';
 import { createWalk } from './controls/walk.js';
+import { createAvatar } from './controls/avatar.js';
 import { createTouch, isTouch } from './controls/touch.js';
 import { createFly } from './controls/fly.js';
 import { buildHallCeiling } from './build/ceiling.js';
@@ -25,6 +27,7 @@ import { createSim } from './nav/sim.js';
 import { createLabels } from './build/labels.js';
 import { buildVectors } from './build/vectors.js';
 import { createIntro } from './ui/intro.js';
+import { createBuildFx } from './build/buildfx.js';
 import { initUI } from './ui/ui.js';
 import { loadJSON } from './ui/loading.js';
 
@@ -88,6 +91,8 @@ async function start() {
   const tiers = buildTiers(data, frame, renderer);
   const furniture = buildFurniture(data, frame);
   const signs = buildSigns(data, frame);
+  const murals = buildMurals(data, frame);
+  signs.add(murals);                            // shown / hidden with the signs (Cutaway, intro)
   const lift = CONFIG.floorThickness;           // furniture stands on the floor slab
   furniture.group.position.y = lift;
   signs.position.y = lift;
@@ -128,6 +133,8 @@ async function start() {
   const touch = createTouch(renderer.domElement, (dx, dy, s) => walk.look(dx, dy, s));
   const walk = createWalk({ camera, dom: renderer.domElement, frame, collider, touch });
   const fly = createFly(camera);
+  const avatar = createAvatar();
+  scene.add(avatar.root);
   const $ = (id) => document.getElementById(id);
   const hud = $('hud');
   const overlay = $('walk-overlay');
@@ -176,6 +183,9 @@ async function start() {
     camera.fov = W.fov; camera.updateProjectionMatrix();
     if (!instant) await fly.to(eye, tgt, W.flySeconds);
     walk.start(pos, look);
+    avatar.reset();
+    avatar.root.visible = walk.thirdPerson;
+    avatar.setHeading(Math.atan2(-(look[0] - pos[0]), (look[1] - pos[1])));
     mode = 'walk';
     document.body.classList.add('walking');
     if (isTouch()) document.body.classList.add('touch');
@@ -188,13 +198,14 @@ async function start() {
     } else {
       overlay.hidden = lockFailed;                       // after a lock failure, drag-to-look is used
       $('hud-help').textContent = lockFailed ? 'WASD move · Shift run · drag to look · Esc exit'
-        : 'WASD move · Shift run · Esc exit';
+        : 'WASD move · Shift run · V view · Esc exit';
     }
   }
 
   async function exitWalk({ instant = false } = {}) {
     if (mode !== 'walk') return;
     walk.stop();
+    avatar.root.visible = false;
     touch.setEnabled(false);
     overlay.hidden = true;
     hud.hidden = true;
@@ -281,12 +292,17 @@ async function start() {
     query = { kind: 'exit', fromSpace };
     const r = graph.toNearestExit(from(fromSpace));
     const start = mode === 'walk' ? 'from here' : `from ${fromSpace ? fromSpace.name : 'the main entrance'}`;
-    showRoute(r, 'exit', `${r.length.toFixed(1)} m to ${wayOutLabel(data, r.target)}`,
-      `≈ ${walkTime(r.length, R.walkingSpeed)} walk at ${R.walkingSpeed} m/s · ${start}`);
+    showRoute(r, 'exit', `${graph.stepFree ? '♿ ' : ''}${r.length.toFixed(1)} m to ${wayOutLabel(data, r.target)}`,
+      `≈ ${walkTime(r.length, R.walkingSpeed)} walk at ${R.walkingSpeed} m/s · ${start}${stepNote(r)}`);
     return r;
   }
+  const stepNote = (r) => (graph.stepFree ? ` · step-free, narrowest door ${r.narrowest?.toFixed(1) ?? '—'} m` : '');
   function takeMeTo(space) {
     query = { kind: 'to', space };
+    if (graph.stepFree && (space.kind === 'stair' || space.kind === 'external_stair')) {
+      showRoute(null, 'to', `♿ ${space.name}`, 'Not step-free: this is a stair. Use an exit or an elevator instead.');
+      return null;
+    }
     const r = graph.toSpace(from(), space.name);
     if (!r) {
       showRoute(null, 'to', space.name, space.kind === 'courtyard'
@@ -294,7 +310,7 @@ async function start() {
       return null;
     }
     const start = mode === 'walk' ? 'from here' : 'from the main entrance (Exit S1)';
-    showRoute(r, 'to', `${r.length.toFixed(1)} m to ${space.name}`, `≈ ${walkTime(r.length, R.walkingSpeed)} walk · ${start}`);
+    showRoute(r, 'to', `${graph.stepFree ? '♿ ' : ''}${r.length.toFixed(1)} m to ${space.name}`, `≈ ${walkTime(r.length, R.walkingSpeed)} walk · ${start}${stepNote(r)}`);
     return r;
   }
   function clearRoute() { query = null; routeView.clear(); minimap.setRoute(null); $('route-panel').hidden = true; }
@@ -313,11 +329,18 @@ async function start() {
   search.input.addEventListener('blur', () => {
     if (mode === 'walk' && !isTouch() && !lockFailed) overlay.hidden = false;       // click to keep walking
   });
+  function toggleView() {
+    walk.setThirdPerson(!walk.thirdPerson);
+    avatar.root.visible = walk.thirdPerson;
+    $('hud-view').textContent = walk.thirdPerson ? 'First person' : 'Third person';
+  }
+  $('hud-view').addEventListener('click', toggleView);
   $('hud-exit').addEventListener('click', () => routeToExit());
   $('hud-find').addEventListener('click', find);
   window.addEventListener('keydown', (e) => {
     if (mode !== 'walk' || document.activeElement === search.input) return;
     if (e.code === 'KeyE') routeToExit();
+    if (e.code === 'KeyV') toggleView();
     if (e.code === 'KeyF') { e.preventDefault(); find(); }
   });
 
@@ -345,8 +368,10 @@ async function start() {
       .sort((a, b) => b.d - a.d);
     const mean = (rows) => rows.reduce((s, r) => s + r.walk_m, 0) / rows.length;
     const blockedNames = [...graph.blocked].map((id) => wayOutLabel(data, id));
-    $('evac-impact').innerHTML = !graph.blocked.size ? ''
-      : `Blocked: <b>${blockedNames.join(', ')}</b>. ${worse.length} room${worse.length === 1 ? '' : 's'} now walk farther`
+    const why = [graph.stepFree ? '<b>♿ Step-free</b> (exits at ground level only, no stairs)' : '',
+      graph.blocked.size ? `Blocked: <b>${blockedNames.join(', ')}</b>` : ''].filter(Boolean).join(' · ');
+    $('evac-impact').innerHTML = !why ? ''
+      : `${why}. ${worse.length} room${worse.length === 1 ? '' : 's'} now walk farther`
         + (worse.length ? `; worst <b>${worse[0].r.space}</b> ${baseline.get(worse[0].r.space).walk_m.toFixed(1)} → ${worse[0].r.walk_m.toFixed(1)} m (+${worse[0].d.toFixed(1)} m)` : '')
         + `. Average ${mean([...baseline.values()]).toFixed(1)} → ${mean(evacRows).toFixed(1)} m.`;
     if (query && mode === 'overview') (query.kind === 'exit' ? routeToExit(query.fromSpace) : takeMeTo(query.space));
@@ -372,12 +397,18 @@ async function start() {
     scene.add(grp);
     return {
       group: grp, list,
-      refresh() { for (const mk of list) mk.material.color.set(graph.blocked.has(mk.userData.wayOut) ? '#d0322b' : '#16b45a'); },
+      refresh() {
+        for (const mk of list) {
+          const id = mk.userData.wayOut;
+          const notStepFree = graph.stepFree && graph.nodes.get(id).type !== 'Exit';
+          mk.material.color.set(graph.blocked.has(id) ? '#d0322b' : notStepFree ? '#9aa1a8' : '#16b45a');
+        }
+      },
     };
   })();
 
   function setBlocked(id, on) {
-    if (on && graph.blocked.size >= graph.allWaysOut.length - 1) return;   // keep at least one way out
+    if (on && graph.openWaysOut().filter((x) => x !== id).length === 0) return;   // keep at least one way out
     graph.setBlocked(id, on);
     sim.stop();
     for (const b of document.querySelectorAll('#ways-list button')) b.setAttribute('aria-pressed', String(graph.blocked.has(b.dataset.id)));
@@ -408,6 +439,21 @@ async function start() {
     if ($('btn-cutaway').getAttribute('aria-pressed') !== 'true') $('btn-cutaway').click();
     sim.start();
   });
+
+  function setStepFree(on) {
+    graph.setStepFree(on);
+    // step-free needs at least one open building exit
+    if (on && !graph.openWaysOut().length) for (const id of graph.allWaysOut) if (graph.nodes.get(id).type === 'Exit') graph.setBlocked(id, false);
+    for (const b of document.querySelectorAll('#ways-list button')) {
+      b.setAttribute('aria-pressed', String(graph.blocked.has(b.dataset.id)));
+      b.disabled = on && graph.nodes.get(b.dataset.id).type !== 'Exit';
+    }
+    $('btn-stepfree').setAttribute('aria-pressed', String(on));
+    sim.stop();
+    refreshEvac();
+    if (query) (query.kind === 'exit' ? routeToExit(query.fromSpace) : takeMeTo(query.space));
+  }
+  $('btn-stepfree').addEventListener('click', () => setStepFree(!graph.stepFree));
 
   refreshEvac();
   $('btn-evac').addEventListener('click', () => {
@@ -449,8 +495,13 @@ async function start() {
     vectors.group.visible = on;
     $('btn-network').setAttribute('aria-pressed', String(on));
   });
+  // shader build effect for the intro (identity when finished)
+  const fx = createBuildFx(frame);
+  const meshesOf = (g) => { const out = []; g.traverse((o) => { if (o.isMesh) out.push(o); }); return out; };
+  fx.rise([...meshesOf(walls.group), ...meshesOf(tiers)]);
+  fx.drop(meshesOf(furniture.group).filter((o) => o.isInstancedMesh));
   const intro = createIntro({
-    scene, camera, overview, vectors, floors, plan, renderer, data,
+    camera, overview, vectors, floors, plan, renderer, data, fx, scene, ground,
     objects: { walls: walls.group, tiers, furniture: furniture.group, signs },
     onDone: () => { $('btn-network').setAttribute('aria-pressed', 'false'); },
   });
@@ -486,7 +537,11 @@ async function start() {
       pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
       const hitM = raycaster.intersectObjects(markers.list)[0];
-      if (hitM) { const id = hitM.object.userData.wayOut; setBlocked(id, !graph.blocked.has(id)); return; }
+      if (hitM) {
+        const id = hitM.object.userData.wayOut;
+        if (!(graph.stepFree && graph.nodes.get(id).type !== 'Exit')) setBlocked(id, !graph.blocked.has(id));
+        return;
+      }
     }
     const s = spaceAt(e.clientX, e.clientY);
     if (s) card.show(s); else card.hide();
@@ -545,6 +600,10 @@ async function start() {
     if (mode === 'overview' && !intro.playing) overview.controls.update();
     fly.update(dt);
     walk.update(dt);
+    if (mode === 'walk') {
+      avatar.root.visible = walk.thirdPerson;
+      avatar.update(walk.pos, walk.floor + CONFIG.floorThickness, frame, dt);
+    }
     routeView.update(dt);
     sim.update(dt);
     if (mode === 'walk') {
@@ -565,14 +624,28 @@ async function start() {
   // handle for automated tests and screenshots
   window.__app = {
     THREE, renderer, scene, camera, data, frame, overview, walls, floors, furniture, spaceAt, collider, walk,
-    enterWalk, exitWalk, entryFor, spawn, card, graph, routeView, routeToExit, takeMeTo, clearRoute, search, minimap,
-    get evacRows() { return evacRows; }, setBlocked, sim, markers, labels, intro, vectors, get pixelRatio() { return pr; }, get mode() { return mode; }, ready: true,
+    enterWalk, exitWalk, entryFor, avatar, spawn, card, graph, routeView, routeToExit, takeMeTo, clearRoute, search, minimap,
+    get evacRows() { return evacRows; }, setBlocked, setStepFree, sim, markers, labels, intro, vectors, get pixelRatio() { return pr; }, get mode() { return mode; }, ready: true,
   };
   ui.hideLoading();
-  // play the "generated from data" intro on a normal visit (not for automated tests, not for reduced motion)
+  // Start screen on a normal visit: "Start" goes full screen and plays the cinematic intro.
+  // (Not for automated tests, not with ?intro=0, not for reduced motion; ?intro=1 plays it directly.)
   const q = new URLSearchParams(location.search).get('intro');
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (q === '1' || (q !== '0' && !navigator.webdriver && !reduce)) intro.play();
+  const goFull = () => document.documentElement.requestFullscreen?.().catch(() => {});
+  if (q === '1') intro.play();
+  else if (q !== '0' && !navigator.webdriver && !reduce) {
+    $('start').hidden = false;
+    document.body.classList.add('starting');
+    $('start').querySelector('.ink').style.backgroundImage = `url(${paintMural(1600, 900, 21).toDataURL('image/jpeg', 0.82)})`;
+    const close = () => { $('start').hidden = true; document.body.classList.remove('starting'); };
+    $('start-go').addEventListener('click', () => { close(); goFull(); intro.play(); });
+    $('start-skip').addEventListener('click', close);
+  }
+  $('btn-full').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen?.(); else goFull();
+  });
+  if (!document.documentElement.requestFullscreen) $('btn-full').hidden = true;   // e.g. iPhone Safari
 }
 
 start().catch((err) => {

@@ -241,3 +241,11 @@ def test_every_room_door_has_a_leaf(F):
     leaves = [i for i in F.items if i["type"] == "door_leaf"]
     room_doors = [d for d in F.doors if d["type"] == "Door" and not d["connects_to"].startswith("Elevator")]
     assert len(leaves) == len(room_doors) + 3          # A1 has three double doors (2 leaves each)
+
+
+def test_decor(F):
+    types = [i["type"] for i in F.items]
+    assert types.count("lantern") >= 6
+    assert types.count("lantern_post") == 4
+    mural = [i for i in F.items if i["type"] == "mural"]
+    assert len(mural) == 1 and mural[0]["space"] == "Main Corridor"

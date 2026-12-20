@@ -11,9 +11,10 @@ shortest route to the nearest exit.
 
 ![Demo: the intro (plaque → GIS layers → walls → furniture), route to the nearest exit, a blocked stairwell with an evacuation simulation, walking through Lecture Hall A1](docs/demo.gif)
 
-The app opens with a 12-second intro that replays the pipeline on screen. First comes the plaque photo, then the
-digitized layers drawn over it. Next the walls rise out of the polygons, and finally every room is furnished.
-**▶ how it's built** under the title plays the intro again.
+The app opens on a start screen. **▶ Start** goes full screen and plays a 16-second, letterboxed **cinematic intro**
+that replays the pipeline: the plaque photo, then the GIS layers drawn on it, then the walls rising out of the
+polygons in a wave, then every piece of furniture dropping into place, and finally the reveal. The build effect runs in
+the vertex shaders, so it costs nothing extra. **▶ how it's built** under the title plays the intro again.
 
 ## The pipeline
 
@@ -41,7 +42,7 @@ flowchart LR
 - **Overview.** This is a dollhouse view with soft shadows. Room labels hide when they would overlap. Hover a room to see its name, and click it to open its card. The card shows the area, the number of seats and the nearest way out.
 - **Cutaway.** The walls drop to 1 m, so you can see into every room.
 - **Floors.** There are two looks: *Realistic*, and *Data colors* (the assignment map's palette). **Source plan** lays the rectified plaque photo under the model at its true scale.
-- **Walk.** Use WASD or the arrow keys, Shift to run, and the mouse to look. You collide with walls and large furniture, and you slide along them. The camera follows the raked tiers of Lecture Hall A1. On a phone, the left thumb moves with a joystick and the right thumb looks.
+- **Walk as a student.** By default you walk in third person, as a low-poly student with a walk cycle, seen over the shoulder. The camera pulls in by itself, so it never ends up behind a wall. Press **V** for first person. Use WASD or the arrow keys, Shift to run, and the mouse to look. You collide with walls and large furniture, and you slide along them. The camera follows the raked tiers of Lecture Hall A1. On a phone, the left thumb moves with a joystick and the right thumb looks.
 - **Enter.** This flies the camera into a room through its main door, facing the board. **Esc** flies you back out.
 - **Route to nearest exit.** This draws an animated route to the nearest way out (one of 3 exits or 4 stair entries). It shows the distance and the walking time at 1.3 m/s. In walk mode, press **E**; the route starts where you stand and follows you as you walk.
 - **Take me to…** Fuzzy search finds rooms by name or number (`a109`, `hall`, `wc`, `lift`). The route starts from you in walk mode, or from the main entrance in overview.
@@ -49,6 +50,8 @@ flowchart LR
 - **What if a way out is blocked?** In the evacuation view, click a way out (in the list or on its 3D marker) to block it, for example because of a fire or works. Distances, colours and routes update at once, together with an impact summary. One example: *Stairwell (W) blocked: 4 rooms walk farther; worst Room A104 23.4 → 35.1 m (+11.7 m); average 9.8 → 11.4 m*.
 - **Evacuation simulation.** About 200 people start at the room seats and walk to their nearest **open** way out. The simulation reports the total time, the last room to empty and how many people each exit takes. With Stairwell (W) blocked, the External Stair (W) takes 75 of 206 people. The flow is free (about 1.3 m/s) with no congestion model, and the UI says so.
 - **Network.** This shows the notebook's navigation graph (71 nodes, 70 edges) inside the 3D building.
+- **♿ Step-free routes.** These avoid the stairs and use the building exits at ground level only. With stairs, the average walk to a way out is 9.8 m; step-free, it is **22.1 m**. From Room A113 it rises from 4.8 m to **39.2 m**. Python computes this table and the browser reproduces it. The exits are assumed to be at ground level.
+- **A touch of China.** A red seal emblem, a red-and-gold palette, a row of red lanterns down the main corridor, lantern posts in the courtyards, and an ink-wash mural (mountains, a winding wall, a red sun) on the lecture hall's corridor wall. All of it is original artwork drawn in code. No university logo is used.
 - **Windows and doors.** Windows are generated on every outer wall of a room: 34 of them, on long walls only, so the boards stay free. Every room door has a leaf standing open into the room.
 - **Minimap.** A 2D plan that shows the active route, your position and your view cone. Click it to teleport.
 
@@ -60,6 +63,8 @@ flowchart LR
 | ![The source plan under the model](docs/screenshots/source-plan.png) | ![Walking on a phone](docs/screenshots/phone.png) |
 | ![Stairwell (W) blocked, evacuation simulation running](docs/screenshots/whatif-simulation.png) | ![The navigation graph in 3D](docs/screenshots/network.png) |
 | ![Intro: the GIS layers drawn on the plaque](docs/screenshots/intro-layers.png) | ![Windows generated on the outer walls](docs/screenshots/classroom-windows.png) |
+| ![Start screen](docs/screenshots/start-screen.png) | ![Intro: the furniture dropping into place](docs/screenshots/intro-furniture-drop.png) |
+| ![Walking as a student under the lanterns, past the mural](docs/screenshots/third-person-lanterns.png) | ![The student in Lecture Hall A1](docs/screenshots/third-person-hall.png) |
 
 ## The numbers are the notebook's numbers
 
@@ -73,7 +78,7 @@ Dijkstra, and the tests compare the results with the notebook.
 | Layer C | 69 points (28 doors + 4 stair entries + 3 exits + 34 junctions) |
 | Graph | 71 nodes, 70 edges, 1 connected component, 218.5 m of network |
 | Building | 65.5 m × 38.1 m, footprint ≈ 1,875 m² |
-| Average walk from a door to the nearest way out | **9.8 m** |
+| Average walk from a door to the nearest way out | **9.8 m** (step-free, exits only: **22.1 m**) |
 | Longest | **Room A104 → SE-W (Stairwell W), 23.4 m** |
 | Door gaps in the 3D walls | 35, one at every door / stair entry / exit, no others |
 | Windows | 34, on the outer walls of rooms only, never under a board or screen |
@@ -109,16 +114,17 @@ npx playwright install chromium
 node tests/smoke.mjs        # no console errors, draw calls, screenshots
 node tests/walk.mjs         # walking into walls (keyboard + 400 fuzzed walks), hall tiers, 400 px phone
 node tests/wayfinding.mjs   # browser Dijkstra == notebook §11, routes, search, evacuation view, minimap
-node tests/whatif.mjs       # blocked ways out, evacuation simulation, intro, windows, door leaves
+node tests/whatif.mjs       # blocked ways out, simulation, step-free == Python, third-person camera, intro, decor
 node tests/perf.mjs         # frame rate on this machine's GPU
 ```
 
 Results at the time of writing:
 
-- **pytest:** 22 passed.
+- **pytest:** 23 passed.
 - **Walk tests:** 96,000 fuzzed steps produced 0 wall crossings.
 - **Wayfinding:** all 23 evacuation rows match the notebook to 0.1 m.
-- **Frame rate:** 115–220 fps on an Intel UHD integrated GPU at 1600×900 with a pixel ratio of 1. Draw calls stay at 30–45.
+- **Frame rate:** 110–160 fps on an Intel UHD integrated GPU at 1600×900 with a pixel ratio of 1, and 60–117 fps at a pixel ratio of 2. Draw calls stay at 25–45.
+- **Third person:** in 7,200 fuzzed steps, the camera never ended up behind a wall.
 - **Lighthouse (desktop):** Accessibility 100, Best Practices 100, SEO 100, Performance ≈ 80.
 
 ## Assumptions (stated honestly)
@@ -172,6 +178,10 @@ building-a-3d/
 
 ## Credits
 
+*Student project: not an official university website.*
+
+
 **Mohamed Soliman Dawood**, Data Science, ECU.
 This project builds on Assignment 1, *Vector Spatial Indoor Mapping* (Python · GeoPandas · Shapely · NetworkX).
 The source plan is the "1st Floor Building A" wall plaque. The 3D is built with [three.js](https://threejs.org).
+The seal emblem, the ink-wash mural and the lanterns are original artwork made for this project.

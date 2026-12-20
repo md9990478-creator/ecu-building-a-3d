@@ -87,6 +87,83 @@ check('windows + door leaves exported', misc.windows >= 20 && misc.windowGlass =
 check('intro draws the layers, skip restores the building', misc.vecVisible && !misc.afterSkip.vec
   && misc.afterSkip.wallsScale === 1 && !misc.afterSkip.intro && misc.afterSkip.mode === 'overview', misc.afterSkip);
 
+// 6. step-free: the browser reproduces the Python step-free table; routes never end at a stair
+const sf = await page.evaluate(() => {
+  const a = window.__app;
+  a.setStepFree(true);
+  const ref = a.data.checks.evacStepFree;
+  const mine = new Map(a.evacRows.map((r) => [r.space, r]));
+  const diffs = ref.filter((r) => { const m = mine.get(r.space); return !m || Math.abs(m.exact - r.walk_m) > 0.051 || m.way_out !== r.way_out; });
+  const mean = Math.round((a.evacRows.reduce((s, r) => s + r.walk_m, 0) / a.evacRows.length) * 10) / 10;
+  const allExits = a.evacRows.every((r) => r.way_out.startsWith('EXIT'));
+  const r113 = a.graph.toNearestExit({ space: 'Room A113' });
+  const stair = a.takeMeTo(a.data.spaces.find((s) => s.name === 'Stairwell (W)'));
+  const panel = document.getElementById('route-meta').textContent;
+  const hall = a.takeMeTo(a.data.spaces.find((s) => s.name === 'Lecture Hall A1'));
+  const meta = document.getElementById('route-meta').textContent;
+  a.setStepFree(false);
+  const back = Math.round((a.evacRows.reduce((s, r) => s + r.walk_m, 0) / a.evacRows.length) * 10) / 10;
+  a.clearRoute();
+  return { diffs, rows: ref.length, mean, refMean: a.data.checks.evacStepFreeMean, allExits,
+    a113: [r113.target, Math.round(r113.length * 10) / 10], stairRoute: stair, panel, hallTarget: hall && hall.target,
+    narrowest: hall && hall.narrowest, meta, back };
+});
+check('step-free table matches Python (to 0.1 m, same exit)', sf.diffs.length === 0 && sf.rows === 23 && sf.mean === sf.refMean && sf.mean === 22.1, sf);
+check('step-free: only exits, A113 -> EXIT-NE 39.2 m, no route to a stair', sf.allExits && sf.a113.join() === 'EXIT-NE,39.2'
+  && sf.stairRoute === null && sf.panel.includes('Not step-free') && sf.narrowest >= 1.0 && sf.meta.includes('narrowest door'), sf);
+check('step-free off restores 9.8 m', sf.back === 9.8, { back: sf.back });
+
+// 7. third-person student: visible, V switches view, and the camera never ends up behind a wall
+const tp = await page.evaluate(async () => {
+  const a = window.__app;
+  const C = a.collider;
+  await a.enterWalk(a.spawn(), { instant: true });
+  document.getElementById('walk-overlay').hidden = true;
+  let seed = 99;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const spaces = a.data.spaces.filter((s) => s.kind !== 'courtyard');
+  let runs = 0; let bad = 0; let steps = 0;
+  while (runs < 120) {
+    const s = spaces[Math.floor(rnd() * spaces.length)];
+    const xs = s.outer.map((p) => p[0]); const ys = s.outer.map((p) => p[1]);
+    const p = [Math.min(...xs) + rnd() * (Math.max(...xs) - Math.min(...xs)), Math.min(...ys) + rnd() * (Math.max(...ys) - Math.min(...ys))];
+    if (C.insideSolid(...p) || C.clearance(...p) < C.radius) continue;
+    const ang = rnd() * Math.PI * 2;
+    a.walk.start(p, [p[0] + Math.cos(ang), p[1] + Math.sin(ang)]);
+    runs++;
+    for (let k = 0; k < 60; k++) {
+      if (k % 15 === 0) a.walk.look((rnd() - 0.5) * 300, (rnd() - 0.5) * 80, 0.01);
+      a.walk.step(1 / 30, { forward: 1, strafe: rnd() - 0.5 });
+      const cam = a.frame.toData(a.camera.position);
+      const pl = a.walk.pos;
+      steps++;
+      if (C.crosses(pl[0], pl[1], cam[0], cam[1]) || C.insideSolid(cam[0], cam[1])) bad++;
+    }
+  }
+  const visible = a.avatar.root.visible;
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV', key: 'v' }));
+  const first = !a.walk.thirdPerson;
+  const camAtEye = Math.abs(a.camera.position.y - a.walk.eyeY) < 1e-6;
+  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyV', key: 'v' }));
+  await a.exitWalk({ instant: true });
+  return { runs, steps, bad, visible, first, camAtEye, back: a.walk.thirdPerson };
+});
+await page.waitForTimeout(300);
+check('third person: student visible, V toggles, camera never behind a wall',
+  tp.visible && tp.first && tp.camAtEye && tp.back && tp.bad === 0 && tp.steps > 5000, tp);
+
+// 8. decor and the cinematic build effect end in the normal building
+const deco = await page.evaluate(() => {
+  const a = window.__app;
+  const types = a.data.furniture.map((f) => f.type);
+  a.intro.seek(11.5);
+  const mid = { ...a.intro };
+  a.intro.skip();
+  return { lanterns: types.filter((x) => x === 'lantern').length, posts: types.filter((x) => x === 'lantern_post').length,
+    murals: a.scene.getObjectByName('murals').children.length, mode: a.mode };
+});
+check('lanterns, lantern posts and the mural are in the scene', deco.lanterns >= 6 && deco.posts === 4 && deco.murals === 1 && deco.mode === 'overview', deco);
+
 check('no console errors', errors.length === 0, { errors });
 console.log(JSON.stringify(results, null, 1));
 await browser.close();

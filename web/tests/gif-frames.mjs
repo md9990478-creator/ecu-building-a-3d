@@ -27,15 +27,15 @@ const cam = (eye, tgt) => page.evaluate(([e, t]) => {
 }, [eye, tgt]);
 
 // 0. the intro: plaque -> GIS layers -> walls -> furniture
-for (let tt = 0.6; tt <= 11.6; tt += 0.55) {
+for (let tt = 0.6; tt <= 16.2; tt += 0.7) {
   await page.evaluate((x) => window.__app.intro.seek(x), tt);
   await snap();
 }
 await page.evaluate(() => window.__app.intro.skip());
 // 1. orbit around the building
 const C = [38, 19, 0];
-for (let i = 0; i < 8; i++) {
-  const ang = -1.0 + (i / 8) * 1.0;
+for (let i = 0; i < 3; i++) {
+  const ang = -0.6 + (i / 3) * 0.5;
   await cam([C[0] + 62 * Math.cos(ang), C[1] + 62 * Math.sin(ang), 46], C);
   await snap();
 }
@@ -61,8 +61,8 @@ await snap(); await snap();
 await page.evaluate(() => window.__app.setBlocked('SE-W', true));
 await snap(); await snap();
 await page.evaluate(() => { const a = window.__app; a.sim.start(); });
-for (let i = 0; i < 12; i++) {
-  await page.evaluate(() => window.__app.sim.update(1.0));
+for (let i = 0; i < 9; i++) {
+  await page.evaluate(() => window.__app.sim.update(1.3));
   await snap();
 }
 await page.evaluate(() => { const a = window.__app; a.sim.stop(); document.getElementById('btn-evac').click(); document.getElementById('btn-cutaway').click(); });
@@ -74,14 +74,14 @@ await page.evaluate(async () => {
   document.getElementById('walk-overlay').hidden = true;
   a.walk.start([cx + 12.2 * Math.cos(0.42), cy + 12.2 * Math.sin(0.42)], [cx, cy]);
 });
-for (let i = 0; i < 10; i++) {
-  await page.evaluate(() => { for (let k = 0; k < 16; k++) window.__app.walk.step(1 / 60, { forward: 1, strafe: 0 }); });
+for (let i = 0; i < 8; i++) {
+  await page.evaluate(() => { const a = window.__app; for (let k = 0; k < 16; k++) { a.walk.step(1 / 60, { forward: 1, strafe: 0 }); a.avatar.update(a.walk.pos, a.walk.floor + 0.05, a.frame, 1 / 60); } });
   await snap();
 }
-// 6. walk out along the main corridor
-await page.evaluate(() => { const a = window.__app; a.walk.start([12, 16.3], [40, 16.3]); });
-for (let i = 0; i < 8; i++) {
-  await page.evaluate(() => { for (let k = 0; k < 20; k++) window.__app.walk.step(1 / 60, { forward: 1, strafe: 0, run: true }); });
+// 6. the student walks out along the main corridor, under the lanterns, past the mural
+await page.evaluate(() => { const a = window.__app; a.walk.start([24, 16.0], [8, 17.2]); });
+for (let i = 0; i < 12; i++) {
+  await page.evaluate(() => { const a = window.__app; for (let k = 0; k < 8; k++) { a.walk.step(1 / 60, { forward: 1, strafe: 0 }); a.avatar.update(a.walk.pos, a.walk.floor + 0.05, a.frame, 1 / 60); } });
   await snap();
 }
 console.log(`${n} frames`);

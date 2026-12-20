@@ -107,6 +107,24 @@ export const CATALOG = {
     box([w / 2 - 0.1, 1.0, -d / 2 - 0.02], [0.12, 0.025, 0.03], K.metal, 'metal'),
     box([w / 2 - 0.1, 1.0, d / 2 + 0.02], [0.12, 0.025, 0.03], K.metal, 'metal'),
   ],
+  // red paper lantern: glowing body, gold caps, tassel, cord up to the ceiling
+  lantern: (s, it, wallH) => [
+    { s: 'sph', p: [0, 0.42, 0], d: [0.26, 0.33, 0.26], c: K.lantern, m: 'glow' },     // lit from inside
+    cyl([0, 0.76, 0], 0.13, 0.06, K.gold, 'metal'),
+    cyl([0, 0.08, 0], 0.11, 0.06, K.gold, 'metal'),
+    cyl([0, -0.06, 0], 0.025, 0.22, K.tassel),
+    rod([0, 0.79, 0], [0, wallH - it.z, 0], 0.008, K.dark, 'matte'),
+  ],
+  lantern_post: () => [
+    cyl([0, 0.06, 0], 0.22, 0.12, K.concrete),
+    cyl([0, 1.0, 0], 0.045, 1.9, K.dark, 'metal'),
+    box([0, 1.98, 0], [0.5, 0.04, 0.04], K.dark, 'metal'),
+    { s: 'sph', p: [0.2, 1.7, 0], d: [0.17, 0.21, 0.17], c: K.lantern, m: 'glow' },
+    cyl([0.2, 1.93, 0], 0.08, 0.04, K.gold, 'metal'),
+  ],
+  mural: ([w, d, h]) => [
+    box([0, h / 2, 0.01], [w + 0.16, h + 0.16, d], K.muralFrame),
+  ],
   call_panel: () => [
     box([0, 0.15, 0], [0.12, 0.3, 0.02], K.brushed, 'metal'),
     box([0, 0.2, -0.012], [0.035, 0.035, 0.01], K.ledOn, 'glow'),

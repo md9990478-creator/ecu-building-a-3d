@@ -70,3 +70,8 @@ WINDOW_MARGIN = 0.8           # keep this far from wall ends
 WINDOW_SILL = 0.9             # sill height
 WINDOW_TOP = 2.3              # top of the glass
 DOOR_LEAF_ANGLE = 80          # degrees: how far door leaves stand open (into the room)
+
+# --- Decor (furniture.py) -----------------------------------------------------
+LANTERN_SPACING = 6.0         # red lanterns along the main corridor
+LANTERN_Z = 2.25              # bottom of a hanging lantern
+MURAL_W, MURAL_H, MURAL_Z = 6.0, 1.7, 0.8   # ink-wash mural on the lecture hall's corridor wall

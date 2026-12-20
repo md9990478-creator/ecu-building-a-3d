@@ -67,6 +67,7 @@ class Layers:
     G: nx.Graph
     evac: pd.DataFrame           # §11 table
     way_out_of: dict             # node xy -> way-out name
+    evac_step_free: pd.DataFrame = None   # same table, step-free (exits only)
 
 
 # --- §3 Layer A -------------------------------------------------------------
@@ -168,8 +169,13 @@ def build_network(polygons, outline):
 
 
 # --- §11 walking distance to the nearest way out ----------------------------
-def evacuation(points, G):
-    ways_out = points[points["type"].isin(["Exit", "Stair Entry"])]
+STEP_FREE_WAYS_OUT = ("Exit",)      # building exits are at grade; stairs are not step-free
+
+
+def evacuation(points, G, way_types=("Exit", "Stair Entry")):
+    """Notebook §11. With way_types=STEP_FREE_WAYS_OUT: the step-free variant (exits only).
+    Stair-entry nodes can still be walked through (they are the flat landings)."""
+    ways_out = points[points["type"].isin(list(way_types))]
     way_out_of = {xy(g): name for name, g in zip(ways_out["name"], ways_out.geometry)}
     dist, path = nx.multi_source_dijkstra(G, set(way_out_of), weight="length")
     doors = points[points["type"] == "Door"].copy()
@@ -196,7 +202,8 @@ def build_layers():
     polygons = build_polygons(outline)
     lines, points, G = build_network(polygons, outline)
     evac, way_out_of = evacuation(points, G)
-    return Layers(outline, polygons, lines, points, G, evac, way_out_of)
+    evac_sf, _ = evacuation(points, G, STEP_FREE_WAYS_OUT)
+    return Layers(outline, polygons, lines, points, G, evac, way_out_of, evac_sf)
 
 
 if __name__ == "__main__":

@@ -38,7 +38,8 @@ export const CONFIG = {
 
   // Furniture palette (procedural furniture, src/furniture/catalog.js)
   furnitureColors: {
-    deskTop: '#e2cfae', frameDark: '#3a4048', doorLeaf: '#a87b52', wood: '#b98a5a', woodDark: '#7a5233', frame: '#59606a', metal: '#9aa1a8',
+    deskTop: '#e2cfae', frameDark: '#3a4048', doorLeaf: '#a87b52',
+    lantern: '#d8261e', gold: '#c9a227', tassel: '#d4a017', muralFrame: '#3b2418', wood: '#b98a5a', woodDark: '#7a5233', frame: '#59606a', metal: '#9aa1a8',
     dark: '#2b2f34', studentSeat: '#3e6fb3', chairSeat: '#2f3a48', officeSeat: '#3a4a5c',
     hallSeat: '#8c2f39', board: '#fbfbf8', screen: '#f2f2ee', screenOn: '#1d2a3a',
     partition: '#b9c8d3', partitionDoor: '#9fb3c2', porcelain: '#f7f7f5', counter: '#d8d5cf',
@@ -98,6 +99,10 @@ CONFIG.walk = {
   flySeconds: 1.2,         // overview <-> walk camera flight
   entryInset: 1.0,         // start this far inside a room's door
   spawn: { from: 'EXIT-S1', inset: 1.6 },   // "Walk" button starts at the main entrance
+  thirdPerson: true,       // walk as a visible student (V switches to first person)
+  followDistance: 3.0,     // third-person camera distance behind the student
+  followLift: 0.55,        // ... and height above the eyes
+  shoulder: 0.45,          // ... and to the right (over-the-shoulder view)
 };
 
 // Wayfinding
@@ -125,4 +130,13 @@ CONFIG.sim = {
   speedup: 3,              // simulation runs this many times faster than real time
   radius: 0.17, height: 1.7,
   colors: ['#e4572e', '#f3a712', '#29335c', '#669bbc', '#a8c686', '#c1121f', '#3a86ff'],
+};
+
+// Cinematic intro
+CONFIG.intro = { duskBackground: '#17181d', duskGround: '#2a2b30' };
+
+// The student you walk with (third person)
+CONFIG.avatar = {
+  shirt: '#a8192e', trousers: '#2b2f3a', shoes: '#f2f2f2', skin: '#c99a76', hair: '#1d1a18', backpack: '#c9a227',
+  turnRate: 10,
 };
