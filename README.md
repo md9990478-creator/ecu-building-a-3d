@@ -1,5 +1,9 @@
 # ECU Building A · 1st Floor: a walkable 3D indoor map
 
+**▶ Live: [md9990478-creator.github.io/ecu-building-a-3d](https://md9990478-creator.github.io/ecu-building-a-3d/)** (works on a phone, too)
+
+<img src="docs/qr.png" alt="QR code to the live site" width="140" align="right" />
+
 **The building is generated from indoor vector data, not modelled by hand.**
 Start from a photo of a wall plaque. Rectify it, digitize it into GIS layers and check their topology. A pipeline then turns
 those layers into a 3D building you can walk through in the browser. You can find any room there, and you can see the
@@ -77,7 +81,8 @@ Dijkstra, and the tests compare the results with the notebook.
 
 ## Run it
 
-Requirements: Python 3.11+ and Node 20+.
+Requirements: Python 3.11+ and Node 20+. Every push to `main` rebuilds the site and publishes it to GitHub Pages
+(`.github/workflows/pages.yml`).
 
 ```bash
 # 1. Python export (writes web/public/scene.json and plan.jpg)
