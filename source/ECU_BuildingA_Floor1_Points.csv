@@ -1,0 +1,70 @@
+name,type,connects_to,x_coord,y_coord
+D-A1-NE,Door,Lecture Hall A1,18.78,32.1
+D-A1-SE,Door,Lecture Hall A1,18.72,20.88
+D-A1-SW,Door,Lecture Hall A1,7.26,20.82
+D-A104,Door,Room A104,25.32,32.4
+D-WC-NW,Door,W.C (North-West),25.32,21.6
+D-A103-W,Door,Room A103,30.72,18.3
+D-A103-E,Door,Room A103,38.22,18.3
+D-A102-W,Door,Room A102,45.6,18.3
+D-A102-E,Door,Room A102,53.52,18.3
+D-A101-N,Door,Room A101,58.5,33.18
+D-A101-S,Door,Room A101,58.5,23.4
+D-WC-NE,Door,W.C (North-East),57.6,19.38
+D-MTG-N,Door,Meeting Room (N),63.12,17.1
+D-MTG-S,Door,Meeting Room (S),63.42,12.48
+D-A105,Door,Room A105,10.32,14.28
+D-A106,Door,Room A106,12.24,14.28
+D-ELEV-W,Door,Elevator (W),26.22,13.8
+D-ELEC,Door,Electrical Control,28.32,14.28
+D-A109,Door,Room A109,34.62,14.28
+D-DATA1,Door,Data Room 1,37.02,14.28
+D-ELEV-E,Door,Elevator (E),39.72,13.8
+D-A112,Door,Room A112,52.92,14.28
+D-WC-SE,Door,W.C (South-East),55.02,14.28
+D-A107,Door,Room A107,22.44,1.8
+D-A108,Door,Room A108,25.32,1.8
+D-A110,Door,Room A110,40.32,1.8
+D-A111,Door,Room A111,43.2,1.8
+D-A113,Door,Room A113,58.32,4.8
+SE-W,Stair Entry,Stairwell (W),20.04,14.28
+SE-E,Stair Entry,Stairwell (E),45.24,14.28
+SE-SE,Stair Entry,Stairwell (SE),60.06,9.3
+SE-EXT,Stair Entry,External Stair (W),5.22,17.58
+EXIT-S1,Exit,Outside,23.88,0.42
+EXIT-S2,Exit,Outside,41.76,0.42
+EXIT-NE,Exit,Outside,70.74,33.0
+J01,Junction,Main Corridor Spine; Access SE-EXT,5.52,16.32
+J02,Junction,Main Corridor Spine; Access D-A1-SW,7.26,16.32
+J03,Junction,Main Corridor Spine; Access D-A105,10.32,16.32
+J04,Junction,Main Corridor Spine; Access D-A106,12.24,16.32
+J05,Junction,Main Corridor Spine; Access SE-W,20.04,16.32
+J06,Junction,West Corridor Branch; Access D-A104,23.04,32.4
+J07,Junction,West Corridor Branch; Access D-A1-NE,23.04,32.1
+J08,Junction,West Corridor Branch; Access D-WC-NW,23.04,21.6
+J09,Junction,West Corridor Branch; Access D-A1-SE,23.04,20.88
+J10,Junction,Main Corridor Spine; West Corridor Branch,23.04,16.32
+J11,Junction,Main Corridor Spine; South Exit Passage 1 Branch,23.88,16.32
+J12,Junction,South Exit Passage 1 Branch; Access D-ELEV-W,23.88,13.8
+J13,Junction,South Exit Passage 1 Branch; Access D-A107; Access D-A108,23.88,1.8
+J14,Junction,Main Corridor Spine; Access D-ELEC,28.32,16.32
+J15,Junction,Main Corridor Spine; Access D-A103-W,30.72,16.32
+J16,Junction,Main Corridor Spine; Access D-A109,34.62,16.32
+J17,Junction,Main Corridor Spine; Access D-DATA1,37.02,16.32
+J18,Junction,Main Corridor Spine; Access D-A103-E,38.22,16.32
+J19,Junction,Main Corridor Spine; South Exit Passage 2 Branch,41.76,16.32
+J20,Junction,South Exit Passage 2 Branch; Access D-ELEV-E,41.76,13.8
+J21,Junction,South Exit Passage 2 Branch; Access D-A110; Access D-A111,41.76,1.8
+J22,Junction,Main Corridor Spine; Central Corridor Branch,42.12,16.32
+J23,Junction,Main Corridor Spine; Access SE-E,45.24,16.32
+J24,Junction,Main Corridor Spine; Access D-A102-W,45.6,16.32
+J25,Junction,Main Corridor Spine; Access D-A112,52.92,16.32
+J26,Junction,Main Corridor Spine; Access D-A102-E,53.52,16.32
+J27,Junction,Main Corridor Spine; Access D-WC-SE,55.02,16.32
+J28,Junction,East Corridor Branch; North-East Lobby Branch; Access D-A101-N,60.06,33.0
+J29,Junction,East Corridor Branch; Access D-A101-S,60.06,23.4
+J30,Junction,East Corridor Branch; Access D-WC-NE,60.06,19.38
+J31,Junction,Main Corridor Spine; East Corridor Branch,60.06,16.32
+J32,Junction,East Corridor Branch; East Lobby Branch,60.06,14.82
+J33,Junction,East Lobby Branch; Access D-MTG-N,63.12,14.82
+J34,Junction,East Lobby Branch; Access D-MTG-S,63.42,14.82

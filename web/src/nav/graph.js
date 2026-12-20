@@ -1,0 +1,140 @@
+// Navigation graph built from scene.network (the notebook's networkx graph G, exported as is):
+// nodes = doors, junctions, stair entries, exits; edges = corridor segments weighted by length.
+// Dijkstra (single- or multi-source) answers "nearest way out" and "take me to ...".
+
+export function createGraph(scene) {
+  const nodes = new Map(scene.network.nodes.map((n) => [n.id, n]));
+  const adj = new Map([...nodes.keys()].map((id) => [id, []]));
+  const edges = scene.network.edges;
+  for (const e of edges) {
+    adj.get(e.a).push({ to: e.b, len: e.length });
+    adj.get(e.b).push({ to: e.a, len: e.length });
+  }
+  const allWaysOut = [...scene.waysOut];
+  // Ways out closed in the "what if" view. A blocked way out is no longer a destination, but its node
+  // can still be walked through (e.g. Room A113's door opens onto the landing of the SE stairwell).
+  const blocked = new Set();
+  const open = () => allWaysOut.filter((id) => !blocked.has(id));
+  const doorsOf = (space) => scene.doors.filter((d) => d.connects_to === space).map((d) => d.name);
+
+  // sources: Map(nodeId -> initial distance). Returns dist, prev, and the source each node came from.
+  function dijkstra(sources) {
+    const dist = new Map();
+    const prev = new Map();
+    const origin = new Map();
+    const done = new Set();
+    for (const [id, d] of sources) { dist.set(id, d); origin.set(id, id); }
+    for (;;) {
+      let u = null;
+      let best = Infinity;
+      for (const [id, d] of dist) if (!done.has(id) && d < best) { best = d; u = id; }
+      if (u === null) break;
+      done.add(u);
+      for (const { to, len } of adj.get(u)) {
+        const nd = best + len;
+        if (nd < (dist.get(to) ?? Infinity)) {
+          dist.set(to, nd); prev.set(to, u); origin.set(to, origin.get(u));
+        }
+      }
+    }
+    return { dist, prev, origin };
+  }
+
+  function pathTo(prev, target) {
+    const ids = [target];
+    while (prev.has(ids[0])) ids.unshift(prev.get(ids[0]));
+    return ids;
+  }
+
+  // nearest point of the network to (x, y): the edge, the foot point and the distances to both ends
+  function snap([x, y]) {
+    let best = null;
+    for (const e of edges) {
+      const a = nodes.get(e.a).pos; const b = nodes.get(e.b).pos;
+      const dx = b[0] - a[0]; const dy = b[1] - a[1];
+      const L2 = dx * dx + dy * dy || 1e-12;
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2));
+      const fx = a[0] + t * dx; const fy = a[1] + t * dy;
+      const d = Math.hypot(x - fx, y - fy);
+      if (!best || d < best.d) best = { d, e, foot: [fx, fy], da: t * e.length, db: (1 - t) * e.length };
+    }
+    return best;
+  }
+
+  // A route start: from a room (its doors), from a node, or from a free point (snapped to the network).
+  // Returns { sources: Map, prefix(nodeId) -> leading points }.
+  function startFrom({ space, point, node, insideSpace }) {
+    if (node) return { sources: new Map([[node, 0]]), prefix: () => [] };
+    if (space || insideSpace) {
+      const ds = doorsOf(space || insideSpace);
+      if (ds.length) {
+        const sources = new Map(ds.map((id) => {
+          const p = nodes.get(id).pos;
+          return [id, point ? Math.hypot(point[0] - p[0], point[1] - p[1]) : 0];
+        }));
+        return { sources, prefix: () => (point ? [point] : []) };
+      }
+    }
+    const s = snap(point);
+    return {
+      sources: new Map([[s.e.a, s.d + s.da], [s.e.b, s.d + s.db]]),
+      prefix: () => [point, s.foot],
+    };
+  }
+
+  function build(start, targets) {
+    const { dist, prev } = dijkstra(start.sources);
+    let target = null;
+    for (const t of targets) if (dist.has(t) && (target === null || dist.get(t) < dist.get(target))) target = t;
+    if (target === null) return null;
+    const ids = pathTo(prev, target);
+    const pts = [...start.prefix(ids[0]), ...ids.map((id) => nodes.get(id).pos)];
+    // drop duplicate consecutive points
+    const clean = pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 1e-6);
+    return { ids, points: clean, length: dist.get(target), target };
+  }
+
+  return {
+    nodes, edges, doorsOf, dijkstra, snap, pathTo,
+    get waysOut() { return new Set(open()); },
+    allWaysOut,
+    blocked,
+    setBlocked(id, on) { if (on) blocked.add(id); else blocked.delete(id); },
+    // nearest open exit or stair entry
+    toNearestExit(from) { return build(startFrom(from), open()); },
+    // to the closest door of a space
+    toSpace(from, space) {
+      const ds = doorsOf(space);
+      if (!ds.length) return null;
+      return build(startFrom(from), ds);
+    },
+    // the notebook's §11 table, recomputed in the browser: one row per space, its closest door
+    // distances from every node to its nearest open way out (prev points toward that way out)
+    fromWaysOut() { return dijkstra(new Map(open().map((id) => [id, 0]))); },
+    evacTable() {
+      const { dist, origin } = dijkstra(new Map(open().map((id) => [id, 0])));
+      const rows = new Map();
+      for (const d of scene.doors) {
+        if (d.type !== 'Door') continue;
+        const walk = Math.round(dist.get(d.name) * 10) / 10;
+        const row = { space: d.connects_to, door: d.name, way_out: origin.get(d.name), walk_m: walk, exact: dist.get(d.name) };
+        const cur = rows.get(d.connects_to);
+        if (!cur || walk < cur.walk_m) rows.set(d.connects_to, row);
+      }
+      return [...rows.values()].sort((a, b) => b.walk_m - a.walk_m);
+    },
+  };
+}
+
+// "Stairwell (W)", "Exit S1" ... for a way-out node
+export function wayOutLabel(scene, id) {
+  const d = scene.doors.find((x) => x.name === id);
+  if (!d) return id;
+  if (d.type === 'Exit') return `Exit ${id.replace('EXIT-', '')}`;
+  return d.connects_to;
+}
+
+export function walkTime(m, speed) {
+  const s = Math.round(m / speed);
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
+}

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Walkable 3D model of ECU Building A, 1st floor, generated from indoor vector data." />
+  <title>ECU Building A · 1st Floor — 3D</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <meta name="theme-color" content="#1c5cab" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="app"></div>
+
+  <header id="title">
+    <h1>ECU Building A · 1st Floor</h1>
+    <p>Generated from indoor vector data · <button id="intro-replay" class="link">▶ how it's built</button></p>
+  </header>
+
+  <div id="search" role="search">
+    <input id="search-input" type="search" placeholder="Take me to… (a109, hall, wc)" autocomplete="off"
+           aria-label="Find a room" aria-controls="search-results" />
+    <ul id="search-results" role="listbox" hidden></ul>
+  </div>
+
+  <div id="route-panel" hidden>
+    <span class="dot"></span>
+    <div><strong id="route-title"></strong><span id="route-meta"></span></div>
+    <button id="route-clear" aria-label="Clear route">×</button>
+  </div>
+
+  <div id="evac-legend" hidden>
+    <strong>Walk to the nearest way out</strong>
+    <div class="bar"></div>
+    <div class="ticks"><span id="evac-min"></span><span id="evac-max"></span></div>
+    <div class="ways">
+      <span class="sub">Ways out: click one to block it (fire, works…)</span>
+      <div id="ways-list"></div>
+    </div>
+    <p id="evac-impact"></p>
+    <button id="sim-start" class="primary">▶ Simulate evacuation</button>
+    <p id="sim-status"></p>
+  </div>
+
+  <canvas id="minimap" aria-label="Floor plan minimap"></canvas>
+
+  <nav id="toolbar" aria-label="View options">
+    <span class="seg" role="group" aria-label="Mode">
+      <button id="btn-overview" aria-pressed="true">Overview</button>
+      <button id="btn-walk" aria-pressed="false">Walk</button>
+    </span>
+    <button id="btn-cutaway" aria-pressed="false">Cutaway</button>
+    <button id="btn-floors" aria-pressed="false">Floors: Realistic</button>
+    <button id="btn-network" aria-pressed="false">Network</button>
+    <button id="btn-evac" aria-pressed="false">Evacuation view</button>
+    <button id="btn-labels" aria-pressed="true">Labels</button>
+    <button id="btn-plan" aria-pressed="false">Source plan</button>
+    <button id="btn-about">About</button>
+  </nav>
+
+  <div id="tooltip" hidden></div>
+
+  <section id="room-card" hidden aria-live="polite">
+    <button class="close" id="card-close" aria-label="Close">×</button>
+    <h2 id="card-name"></h2>
+    <p id="card-cat"></p>
+    <dl>
+      <dt>Area</dt><dd id="card-area"></dd>
+      <dt>Seats</dt><dd id="card-seats"></dd>
+      <dt>Nearest way out</dt><dd id="card-exit"></dd>
+    </dl>
+    <div class="actions">
+      <button id="card-enter" class="primary">Enter</button>
+      <button id="card-exit-route">Route to nearest exit</button>
+      <button id="card-take">Take me here</button>
+    </div>
+  </section>
+
+  <div id="hud" hidden>
+    <div id="hud-space"></div>
+    <div id="hud-help">WASD move · Shift run · Esc exit</div>
+    <div id="hud-actions">
+      <button id="hud-exit">Nearest exit <kbd>E</kbd></button>
+      <button id="hud-find">Find <kbd>F</kbd></button>
+    </div>
+    <div id="crosshair"></div>
+  </div>
+
+  <div id="walk-overlay" hidden>
+    <button id="walk-start">
+      <strong id="walk-start-title">Click to walk</strong>
+      <span id="walk-start-help">Mouse to look · WASD / arrows to move · Shift to run · Esc to leave</span>
+    </button>
+  </div>
+
+  <div id="joystick" hidden><div class="knob"></div></div>
+
+  <div id="about" hidden role="dialog" aria-modal="true" aria-labelledby="about-title">
+    <div class="sheet">
+      <button class="close" id="about-close" aria-label="Close">×</button>
+      <h2 id="about-title">About this model</h2>
+      <p class="lead">ECU Building A, 1st floor, as a walkable 3D model <strong>generated automatically from indoor vector data</strong>.
+        Nothing was modelled by hand: another floor or building means new data, not new 3D work.</p>
+
+      <h3>The pipeline</h3>
+      <ol class="pipeline">
+        <li><span>1</span>Photo of the wall plaque</li>
+        <li><span>2</span>Perspective-corrected image (1200 × 810 px)</li>
+        <li><span>3</span>Digitized vectors (pixels → meters)</li>
+        <li><span>4</span>GeoDataFrames: 37 polygons · 39 lines · 69 points, checked for validity and topology</li>
+        <li><span>5</span><code>scene.json</code>: walls with door gaps, glazing, furniture, tiers, network</li>
+        <li><span>6</span>This walkable 3D building (three.js): watch it with <strong>▶ how it's built</strong> under the title</li>
+      </ol>
+
+      <h3>Why it matters</h3>
+      <p>University buildings rarely have usable indoor maps; finding a room or the nearest exit is guesswork.
+        Here you can find any room, walk to it, and see the shortest route to the nearest way out. Routes use the
+        same navigation graph as the original analysis (71 nodes, 70 edges), and the browser reproduces its numbers:
+        the average walk from a door to the nearest exit or stairwell is <strong>9.8 m</strong>, the longest is
+        <strong>Room A104 → Stairwell (W), 23.4 m</strong>.</p>
+      <p>The <strong>Evacuation view</strong> asks <em>what if</em>. Block any exit or stairwell and every distance and route is
+        recomputed at once. The <strong>simulation</strong> then sends about 200 people from their seats to the nearest open way
+        out (free flow, ~1.3 m/s, no congestion modelled).</p>
+
+      <h3>Assumptions (honest limits)</h3>
+      <ul>
+        <li><strong>Scale</strong> is approximate: 0.06 m per pixel, estimated from corridor and door widths (the plaque has no
+          scale bar). Lengths scale linearly with it, areas with its square.</li>
+        <li><strong>North</strong> is the top of the plaque. Local grid in meters, origin at the SW corner of the building.</li>
+        <li><strong>Heights are assumed</strong>, nothing was measured: walls 3.2 m, Lecture Hall A1 walls 4.5 m, doors 2.2 m high.
+          Door widths 1.0 m (rooms), 1.6 m (lecture hall), 1.8 m (exits), 1.2 m (stair entries). Walls 0.2 m thick.</li>
+        <li><strong>Interiors are generic</strong>: a plausible university fit-out, not a survey of the real rooms.
+          Windows are placed by rule on the outer walls of rooms; the real façade was not surveyed.</li>
+        <li><strong>Courtyards</strong> are open-air, seen through glazing, and not part of the walking network.</li>
+        <li>One floor only; stairs and elevators are end points of the network, not links to other floors.</li>
+      </ul>
+
+      <h3>Controls</h3>
+      <ul>
+        <li><strong>Overview:</strong> drag to orbit, scroll to zoom, click a room for its card.</li>
+        <li><strong>Walk:</strong> WASD / arrows, Shift to run, mouse to look, E nearest exit, F find, Esc back to overview.
+          On a phone: left thumb moves, right thumb looks.</li>
+      </ul>
+
+      <h3>Credits</h3>
+      <p>Mohamed Soliman Dawood · Data Science, ECU.<br />
+        Built on Assignment 1, <em>Vector Spatial Indoor Mapping</em> (Python · GeoPandas · Shapely · NetworkX).
+        3D with three.js. Source plan: the "1st Floor Building A" wall plaque.</p>
+    </div>
+  </div>
+
+  <div id="intro-caption" hidden aria-live="polite">
+    <span id="intro-step"></span>
+    <span id="intro-text"></span>
+  </div>
+  <button id="intro-skip" hidden>Skip intro ›</button>
+
+  <div id="loading">
+    <div class="box">
+      <strong>ECU Building A · 1st Floor</strong>
+      <div class="track"><div id="loading-bar"></div></div>
+      <span id="loading-text">Loading building data…</span>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
