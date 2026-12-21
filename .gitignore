@@ -5,3 +5,13 @@ __pycache__/
 .pytest_cache/
 /screenshots/
 *.pyc
+
+# Blender film: keep the scripts, not the renders
+video/frames/
+video/frames_preview/
+video/out/
+video/tmp/
+video/stills/
+video/*.blend
+video/*.blend1
+video/*.log

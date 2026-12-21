@@ -505,12 +505,31 @@ async function start() {
     objects: { walls: walls.group, tiers, furniture: furniture.group, signs },
     onDone: () => { $('btn-network').setAttribute('aria-pressed', 'false'); },
   });
-  $('intro-replay').addEventListener('click', () => {
+  function replayIntro() {
     if (mode !== 'overview') return;
     card.hide(); clearRoute();
     if ($('btn-cutaway').getAttribute('aria-pressed') === 'true') $('btn-cutaway').click();
     intro.play();
-  });
+  }
+  // "how it's built": the 60-second Blender film (loaded only when opened)
+  const film = $('film');
+  const video = $('film-video');
+  function openFilm() {
+    if (mode === 'walk') exitWalk();
+    if (!video.src) {
+      video.poster = `${BASE}film/poster.jpg`;
+      video.src = `${BASE}film/ecu-building-a-film.mp4`;
+    }
+    film.hidden = false;
+    video.currentTime = 0;
+    video.play().catch(() => {});       // autoplay may be refused: the controls are there
+  }
+  function closeFilm() { video.pause(); film.hidden = true; }
+  $('intro-replay').addEventListener('click', openFilm);
+  $('film-close').addEventListener('click', closeFilm);
+  $('film-intro').addEventListener('click', () => { closeFilm(); replayIntro(); });
+  film.addEventListener('click', (e) => { if (e.target === film) closeFilm(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !film.hidden) closeFilm(); });
 
   function minimapClick(p) {
     if (mode === 'walk') {
@@ -625,6 +644,9 @@ async function start() {
   window.__app = {
     THREE, renderer, scene, camera, data, frame, overview, walls, floors, furniture, spaceAt, collider, walk,
     enterWalk, exitWalk, entryFor, avatar, spawn, card, graph, routeView, routeToExit, takeMeTo, clearRoute, search, minimap,
+    // for the Blender film: furniture/signs/murals as a GLB (code-split, loaded only when asked)
+    exportFurnitureGLB: async () => (await import('./tools/export-glb.js')).exportFurnitureGLB(window.__app),
+    openFilm, closeFilm,
     get evacRows() { return evacRows; }, setBlocked, setStepFree, sim, markers, labels, intro, vectors, get pixelRatio() { return pr; }, get mode() { return mode; }, ready: true,
   };
   ui.hideLoading();

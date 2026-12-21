@@ -283,3 +283,13 @@ body.starting #labels, body.starting #toolbar, body.starting #search, body.start
 #start-go:hover { filter: brightness(1.1); }
 #start .link { font: inherit; background: none; border: 0; color: #f0d79a; cursor: pointer; font-size: 14px; }
 #start small { color: #9d9486; font-size: 12px; margin-top: 6px; }
+
+/* ---- the 60-second film ------------------------------------------------------ */
+#film { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; background: rgba(6, 6, 8, 0.92); }
+#film .film-box { position: relative; width: min(96vw, calc(86vh * 16 / 9)); }
+#film video { width: 100%; aspect-ratio: 16 / 9; display: block; background: #000; border-radius: 10px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); }
+#film .close { position: absolute; top: -40px; right: -4px; border: 0; background: none; color: #fff; font-size: 30px; cursor: pointer; }
+#film .film-note { margin: 10px 0 0; color: #b9b2a3; font-size: 13px; text-align: center; }
+#film .link { font: inherit; color: #f0d79a; background: none; border: 0; cursor: pointer; padding: 0; }
+@media (max-width: 560px) { #film .close { top: -44px; right: 4px; } #film .film-note { font-size: 12px; } }

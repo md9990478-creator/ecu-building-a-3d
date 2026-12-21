@@ -15,7 +15,7 @@
   <header id="title">
     <img class="emblem" src="/emblem.svg" alt="" width="38" height="38" />
     <h1>ECU Building A · 1st Floor</h1>
-    <p>Generated from indoor vector data · <button id="intro-replay" class="link">▶ how it's built</button></p>
+    <p>Generated from indoor vector data · <button id="intro-replay" class="link">▶ how it's built (60 s film)</button></p>
   </header>
 
   <div id="search" role="search">
@@ -158,6 +158,14 @@
         3D with three.js. Source plan: the "1st Floor Building A" wall plaque.<br />
         The seal emblem, the ink-wash mural and the lanterns are original artwork made for this project.<br />
         <em>Student project: not an official university website.</em></p>
+    </div>
+  </div>
+
+  <div id="film" hidden role="dialog" aria-modal="true" aria-label="How it's built: a 60-second film">
+    <div class="film-box">
+      <button class="close" id="film-close" aria-label="Close the film">×</button>
+      <video id="film-video" controls playsinline preload="none"></video>
+      <p class="film-note">Rendered in Blender from the same data as this site · <button id="film-intro" class="link">▶ or replay the live 3D intro</button></p>
     </div>
   </div>
 
