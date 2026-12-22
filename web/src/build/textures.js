@@ -24,6 +24,7 @@ function noise(ctx, size, amount, rand) {
 }
 
 const painters = {
+  // wood: planks of slightly different tone, each with its own grain lines
   wood: { meters: 2.4, draw(ctx, s) {
     const r = rng(7);
     const rows = 12;
@@ -32,29 +33,48 @@ const painters = {
       let x = -r() * s;
       while (x < s) {
         const w = s * (0.35 + r() * 0.3);
-        const l = 70 + r() * 8;
-        ctx.fillStyle = `hsl(${32 + r() * 6}, ${38 + r() * 10}%, ${l}%)`;
+        const hue = 29 + r() * 8;
+        ctx.fillStyle = `hsl(${hue}, ${42 + r() * 12}%, ${60 + r() * 12}%)`;
         ctx.fillRect(x, i * h, w, h);
-        ctx.fillStyle = 'rgba(90,60,30,0.25)';
-        ctx.fillRect(x, i * h, 1.5, h);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(x, i * h, w, h); ctx.clip();
+        for (let g = 0; g < 9; g++) {
+          const y = i * h + r() * h;
+          ctx.strokeStyle = `hsla(${hue - 6}, 45%, ${28 + r() * 20}%, ${0.12 + r() * 0.18})`;
+          ctx.lineWidth = 0.6 + r() * 1.4;
+          ctx.beginPath(); ctx.moveTo(x, y);
+          ctx.bezierCurveTo(x + w * 0.3, y + (r() - 0.5) * 7, x + w * 0.7, y + (r() - 0.5) * 7, x + w, y + (r() - 0.5) * 4);
+          ctx.stroke();
+        }
+        ctx.restore();
+        ctx.fillStyle = 'rgba(70,45,20,0.4)';
+        ctx.fillRect(x, i * h, 2.5, h);
         x += w;
       }
-      ctx.fillStyle = 'rgba(90,60,30,0.3)';
-      ctx.fillRect(0, i * h, s, 1.2);
+      ctx.fillStyle = 'rgba(70,45,20,0.45)';
+      ctx.fillRect(0, i * h, s, 2);
     }
-    noise(ctx, s, 10, r);
+    noise(ctx, s, 9, r);
   } },
+  // polished terrazzo: warm tiles with small stone chips and thin joints
   stone: { meters: 1.8, draw(ctx, s) {
     const r = rng(3);
     const n = 3;
     const t = s / n;
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      ctx.fillStyle = `hsl(40, 6%, ${86 + r() * 5}%)`;
+      ctx.fillStyle = `hsl(36, ${14 + r() * 5}%, ${78 + r() * 5}%)`;
       ctx.fillRect(i * t, j * t, t, t);
     }
-    noise(ctx, s, 9, r);
-    ctx.strokeStyle = 'rgba(120,115,105,0.35)';
-    ctx.lineWidth = 1.5;
+    const chips = ['#8c2f2a', '#b08d4a', '#6f6a63', '#f7f2e8', '#9a9286'];
+    for (let i = 0; i < 2600; i++) {
+      ctx.globalAlpha = 0.25 + r() * 0.4;
+      ctx.fillStyle = chips[Math.floor(r() * chips.length)];
+      ctx.beginPath(); ctx.ellipse(r() * s, r() * s, 0.8 + r() * 2.6, 0.6 + r() * 1.8, r() * 3.14, 0, 6.29); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    noise(ctx, s, 7, r);
+    ctx.strokeStyle = 'rgba(110,95,75,0.5)';
+    ctx.lineWidth = 3;
     for (let i = 0; i <= n; i++) {
       ctx.beginPath(); ctx.moveTo(i * t, 0); ctx.lineTo(i * t, s); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, i * t); ctx.lineTo(s, i * t); ctx.stroke();
@@ -65,7 +85,7 @@ const painters = {
     ctx.fillStyle = '#eef0f0'; ctx.fillRect(0, 0, s, s);
     noise(ctx, s, 6, r);
     ctx.strokeStyle = 'rgba(150,160,165,0.7)';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 4;
     const n = 4;
     for (let i = 0; i <= n; i++) {
       const p = (i * s) / n;
@@ -76,9 +96,9 @@ const painters = {
   grass: { meters: 3, draw(ctx, s) {
     const r = rng(11);
     ctx.fillStyle = '#8fbf6a'; ctx.fillRect(0, 0, s, s);
-    for (let i = 0; i < 2500; i++) {
+    for (let i = 0; i < 9000; i++) {
       ctx.fillStyle = `hsla(${88 + r() * 20}, 40%, ${38 + r() * 22}%, 0.5)`;
-      ctx.fillRect(r() * s, r() * s, 1.5, 3);
+      ctx.fillRect(r() * s, r() * s, 2, 5);
     }
   } },
   concrete: { meters: 2, draw(ctx, s) {
@@ -91,12 +111,12 @@ const painters = {
     ctx.fillStyle = '#5a6577'; ctx.fillRect(0, 0, s, s);
     noise(ctx, s, 22, r);
     ctx.strokeStyle = 'rgba(30,36,46,0.25)';
-    for (let i = 0; i < s; i += 8) { ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(s, i); ctx.stroke(); }
+    for (let i = 0; i < s; i += 12) { ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(s, i); ctx.stroke(); }
   } },
   vinyl: { meters: 2, draw(ctx, s) {
     const r = rng(17);
     ctx.fillStyle = '#c9ccce'; ctx.fillRect(0, 0, s, s);
-    for (let i = 0; i < 600; i++) {
+    for (let i = 0; i < 2400; i++) {
       ctx.fillStyle = `rgba(${r() > 0.5 ? 255 : 90},${r() > 0.5 ? 255 : 90},${r() > 0.5 ? 255 : 90},0.12)`;
       ctx.fillRect(r() * s, r() * s, 2, 2);
     }
@@ -105,7 +125,7 @@ const painters = {
 
 export function floorTexture(name, renderer) {
   const p = painters[name];
-  const tex = new THREE.CanvasTexture(canvas(256, p.draw));
+  const tex = new THREE.CanvasTexture(canvas(512, p.draw));
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(1 / p.meters, 1 / p.meters);
   tex.colorSpace = THREE.SRGBColorSpace;

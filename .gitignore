@@ -15,3 +15,5 @@ video/stills/
 video/*.blend
 video/*.blend1
 video/*.log
+video/frames30/
+video/stills30/

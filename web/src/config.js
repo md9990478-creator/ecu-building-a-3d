@@ -26,9 +26,9 @@ export const CONFIG = {
     background: '#eef1f4',
     ground: '#dfe3dc',
     slab: '#c9c6bf',
-    wall: '#f4f3ef',
+    wall: '#f6f0e4',
     wallTop: '#5d5c58',
-    lintel: '#f4f3ef',
+    lintel: '#f6f0e4',
     frame: '#7d838a',
     railing: '#8a9096',
     glass: '#a9d3ee',
@@ -60,9 +60,9 @@ export const CONFIG = {
 
   // Lighting
   light: {
-    hemiSky: '#ffffff', hemiGround: '#b9b4a8', hemiIntensity: 1.1,
-    envIntensity: 0.45,
-    sunColor: '#fff4e2', sunIntensity: 2.2,
+    hemiSky: '#e8f1ff', hemiGround: '#c2a584', hemiIntensity: 1.0,
+    envIntensity: 0.5,
+    sunColor: '#ffe6c2', sunIntensity: 2.5,
     sunDir: [-0.55, 1.0, 0.45],   // direction the light comes from (three.js axes)
     shadowMapSize: 2048,
   },
@@ -79,6 +79,12 @@ export const CONFIG = {
 
   cutawayHeight: 1.0,   // walls drop to this height in Cutaway
   cutawaySeconds: 0.6,
+
+  // Wall finish (heights in meters from the floor)
+  wallTrim: {
+    skirting: '#4a2a1e', dado: '#d9c3a0', rail: '#c9a227',
+    skirtingTop: 0.12, dadoTop: 0.95, railHeight: 0.045,
+  },
 
   pixelRatioMax: 2,
   adaptive: { enabled: true, minFps: 45, upFps: 80 },   // adaptive pixel ratio (see main.js)
@@ -101,7 +107,7 @@ CONFIG.walk = {
   spawn: { from: 'EXIT-S1', inset: 1.6 },   // "Walk" button starts at the main entrance
   thirdPerson: true,       // walk as a visible student (V switches to first person)
   followDistance: 3.0,     // third-person camera distance behind the student
-  followLift: 0.55,        // ... and height above the eyes
+  followLift: 0.4,         // ... and height above the eyes
   shoulder: 0.45,          // ... and to the right (over-the-shoulder view)
 };
 
@@ -138,5 +144,6 @@ CONFIG.intro = { duskBackground: '#17181d', duskGround: '#2a2b30' };
 // The student you walk with (third person)
 CONFIG.avatar = {
   shirt: '#a8192e', trousers: '#2b2f3a', shoes: '#f2f2f2', skin: '#c99a76', hair: '#1d1a18', backpack: '#c9a227',
+  sole: '#8a8f96', pocket: '#8f721a', eyes: '#1b1410', lips: '#9a5a4a',
   turnRate: 10,
 };

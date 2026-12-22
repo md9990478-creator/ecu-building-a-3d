@@ -14,7 +14,7 @@ shortest route to the nearest exit.
 The app opens on a start screen. **▶ Start** goes full screen and plays a 16-second, letterboxed **cinematic intro**
 that replays the pipeline: the plaque photo, then the GIS layers drawn on it, then the walls rising out of the
 polygons in a wave, then every piece of furniture dropping into place, and finally the reveal. The build effect runs in
-the vertex shaders, so it costs nothing extra. **▶ how it's built** under the title plays the intro again.
+the vertex shaders, so it costs nothing extra. **▶ how it's built** under the title opens a 30-second film made in Blender from the same data, with a button to replay the intro.
 
 ## The pipeline
 
@@ -42,7 +42,7 @@ flowchart LR
 - **Overview.** This is a dollhouse view with soft shadows. Room labels hide when they would overlap. Hover a room to see its name, and click it to open its card. The card shows the area, the number of seats and the nearest way out.
 - **Cutaway.** The walls drop to 1 m, so you can see into every room.
 - **Floors.** There are two looks: *Realistic*, and *Data colors* (the assignment map's palette). **Source plan** lays the rectified plaque photo under the model at its true scale.
-- **Walk as a student.** By default you walk in third person, as a low-poly student with a walk cycle, seen over the shoulder. The camera pulls in by itself, so it never ends up behind a wall. Press **V** for first person. Use WASD or the arrow keys, Shift to run, and the mouse to look. You collide with walls and large furniture, and you slide along them. The camera follows the raked tiers of Lecture Hall A1. On a phone, the left thumb moves with a joystick and the right thumb looks.
+- **Walk as a student.** By default you walk in third person, as a student with a face, hoodie, backpack and a jointed walk cycle, seen over the shoulder. The camera pulls in by itself, so it never ends up behind a wall. Press **V** for first person. Use WASD or the arrow keys, Shift to run, and the mouse to look. You collide with walls and large furniture, and you slide along them. The camera follows the raked tiers of Lecture Hall A1. On a phone, the left thumb moves with a joystick and the right thumb looks.
 - **Enter.** This flies the camera into a room through its main door, facing the board. **Esc** flies you back out.
 - **Route to nearest exit.** This draws an animated route to the nearest way out (one of 3 exits or 4 stair entries). It shows the distance and the walking time at 1.3 m/s. In walk mode, press **E**; the route starts where you stand and follows you as you walk.
 - **Take me to…** Fuzzy search finds rooms by name or number (`a109`, `hall`, `wc`, `lift`). The route starts from you in walk mode, or from the main entrance in overview.
@@ -52,6 +52,7 @@ flowchart LR
 - **Network.** This shows the notebook's navigation graph (71 nodes, 70 edges) inside the 3D building.
 - **♿ Step-free routes.** These avoid the stairs and use the building exits at ground level only. With stairs, the average walk to a way out is 9.8 m; step-free, it is **22.1 m**. From Room A113 it rises from 4.8 m to **39.2 m**. Python computes this table and the browser reproduces it. The exits are assumed to be at ground level.
 - **A touch of China.** A red seal emblem, a red-and-gold palette, a row of red lanterns down the main corridor, lantern posts in the courtyards, and an ink-wash mural (mountains, a winding wall, a red sun) on the lecture hall's corridor wall. All of it is original artwork drawn in code. No university logo is used.
+- **Look.** A dark skirting board, a warm dado and a gold rail on the walls, terrazzo and grained wood floors, and warm sunlight with soft shadows. The textures, wall finish and student are all made in code, so there are no model or image downloads for them.
 - **Windows and doors.** Windows are generated on every outer wall of a room: 34 of them, on long walls only, so the boards stay free. Every room door has a leaf standing open into the room.
 - **Minimap.** A 2D plan that shows the active route, your position and your view cone. Click it to teleport.
 
@@ -86,6 +87,8 @@ Dijkstra, and the tests compare the results with the notebook.
 
 ## Run it
 
+On Windows, with Node installed, double-click `start.bat`: it starts the site and opens it in your browser.
+
 Requirements: Python 3.11+ and Node 20+. Every push to `main` rebuilds the site and publishes it to GitHub Pages
 (`.github/workflows/pages.yml`).
 
@@ -108,7 +111,7 @@ Every tuning value lives in one place. Wall heights, door widths, furniture spac
 ## Tests
 
 ```bash
-.venv/Scripts/python -m pytest pipeline/tests        # 19 tests: regression numbers, door gaps, walls vs network, furniture
+.venv/Scripts/python -m pytest pipeline/tests        # 23 tests: regression numbers, door gaps, walls vs network, furniture
 cd web
 npx playwright install chromium
 node tests/smoke.mjs        # no console errors, draw calls, screenshots
@@ -123,7 +126,7 @@ Results at the time of writing:
 - **pytest:** 23 passed.
 - **Walk tests:** 96,000 fuzzed steps produced 0 wall crossings.
 - **Wayfinding:** all 23 evacuation rows match the notebook to 0.1 m.
-- **Frame rate:** 110–160 fps on an Intel UHD integrated GPU at 1600×900 with a pixel ratio of 1, and 60–117 fps at a pixel ratio of 2. Draw calls stay at 25–45.
+- **Frame rate:** 85–125 fps on an Intel UHD integrated GPU at 1600×900 with a pixel ratio of 1, and 60–100 fps on a high-DPI screen (the pixel ratio adapts). Draw calls stay at 25–85.
 - **Third person:** in 7,200 fuzzed steps, the camera never ended up behind a wall.
 - **Lighthouse (desktop):** Accessibility 100, Best Practices 100, SEO 100, Performance ≈ 80.
 

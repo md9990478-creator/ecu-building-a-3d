@@ -284,7 +284,7 @@ body.starting #labels, body.starting #toolbar, body.starting #search, body.start
 #start .link { font: inherit; background: none; border: 0; color: #f0d79a; cursor: pointer; font-size: 14px; }
 #start small { color: #9d9486; font-size: 12px; margin-top: 6px; }
 
-/* ---- the 60-second film ------------------------------------------------------ */
+/* ---- the 30-second film ------------------------------------------------------ */
 #film { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; background: rgba(6, 6, 8, 0.92); }
 #film .film-box { position: relative; width: min(96vw, calc(86vh * 16 / 9)); }
 #film video { width: 100%; aspect-ratio: 16 / 9; display: block; background: #000; border-radius: 10px;

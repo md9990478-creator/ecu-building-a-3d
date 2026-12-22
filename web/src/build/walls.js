@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config.js';
 import { prism, flat } from './geo.js';
+import { addWallTrim } from './trim.js';
 
 export function buildWalls(scene, frame) {
   const C = CONFIG.colors;
@@ -20,6 +21,9 @@ export function buildWalls(scene, frame) {
       depthWrite: false, side: THREE.DoubleSide,
     }),
   };
+
+  addWallTrim(mats.wall);
+  addWallTrim(mats.sill);
 
   const geoms = { wall: [], lintel: [], sill: [], frame: [], railing: [], top: [], lintelTop: [] };
   for (const w of scene.walls) {

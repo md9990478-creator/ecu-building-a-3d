@@ -29,7 +29,7 @@ export function buildFloors(scene, frame, renderer) {
     for (const part of s.floor || [s]) (byTex[tex] ||= []).push(prism(part, frame, 0, t));
   }
   for (const [tex, geoms] of Object.entries(byTex)) {
-    const mat = new THREE.MeshStandardMaterial({ map: floorTexture(tex, renderer), roughness: tex === 'stone' ? 0.45 : 0.8 });
+    const mat = new THREE.MeshStandardMaterial({ map: floorTexture(tex, renderer), roughness: tex === 'stone' ? 0.3 : tex === 'wood' ? 0.6 : 0.8 });
     const mesh = new THREE.Mesh(mergeGeometries(geoms), mat);
     mesh.receiveShadow = true;
     mesh.name = `floor-${tex}`;

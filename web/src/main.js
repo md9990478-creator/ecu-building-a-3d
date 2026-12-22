@@ -42,7 +42,7 @@ async function start() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.pixelRatioMax));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;        // the building is static: re-render shadows only on change
   renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -65,6 +65,7 @@ async function start() {
   Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: 1, far: radius * 4 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.05;
+  sun.shadow.radius = 3;                         // soft shadow edges
   scene.add(sun, sun.target);
 
   // soft image-based light so metal and glass read well
@@ -511,7 +512,7 @@ async function start() {
     if ($('btn-cutaway').getAttribute('aria-pressed') === 'true') $('btn-cutaway').click();
     intro.play();
   }
-  // "how it's built": the 60-second Blender film (loaded only when opened)
+  // "how it's built": the 30-second Blender film (loaded only when opened)
   const film = $('film');
   const video = $('film-video');
   function openFilm() {
