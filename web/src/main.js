@@ -679,7 +679,6 @@ async function start() {
   // film file, the link plays the live 3D intro instead (see vite.config.js).
   const FILM = campus ? { src: 'film/ecu-campus-film.mp4', poster: __CAMPUS_POSTER__ && 'film/ecu-campus-poster.jpg', here: __CAMPUS_FILM__ }
     : { src: 'film/ecu-building-a-film.mp4', poster: 'film/poster.jpg', here: true };
-  if (campus) $('intro-replay').textContent = FILM.here ? '▶ how it\'s built (film)' : '▶ how it\'s built';
   const film = $('film');
   const video = $('film-video');
   function openFilm() {

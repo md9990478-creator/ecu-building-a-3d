@@ -23,6 +23,7 @@ topology checks, 3D. Then you can ask for the way from any room in one building 
 - **Evacuation view** covers both buildings, with the 12 ways out grouped by building. Block any of them, then run the simulation (425 people at 35 % seat occupancy).
 - **♿ Step-free** means the *nearest elevator* here, because the 1st floor is above the ground floor. It is everyday access, **not a fire route**.
 - **Intro** (21 s, skippable): two plaques, the GIS layers, both buildings, then the links.
+- **▶ how it's built**: 72 seconds made in Blender from the same data, with an original soundtrack.
 
 | Data check | Campus |
 |---|---|
@@ -57,7 +58,7 @@ shortest route to the nearest exit.
 The app opens on a start screen. **▶ Start** goes full screen and plays a 16-second, letterboxed **cinematic intro**
 that replays the pipeline: the plaque photo, then the GIS layers drawn on it, then the walls rising out of the
 polygons in a wave, then every piece of furniture dropping into place, and finally the reveal. The build effect runs in
-the vertex shaders, so it costs nothing extra. **▶ how it's built** under the title opens a 30-second film made in Blender from the same data, with a button to replay the intro.
+the vertex shaders, so it costs nothing extra. **▶ how it's built** under the title opens a film made in Blender from the same data (72 seconds for the campus, 30 for Building A alone), with a button to replay the intro.
 
 ## The pipeline
 
