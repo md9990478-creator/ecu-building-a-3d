@@ -2,7 +2,11 @@
 // nodes = doors, junctions, stair entries, exits; edges = corridor segments weighted by length.
 // Dijkstra (single- or multi-source) answers "nearest way out" and "take me to ...".
 
-export function createGraph(scene) {
+import { inPolygon } from '../build/geo.js';
+
+// `site` (site.js) decides what "step-free" means: Building A alone uses its ground-level exits, the
+// campus uses the nearest elevator (the 1st floor is above the ground floor).
+export function createGraph(scene, site) {
   const nodes = new Map(scene.network.nodes.map((n) => [n.id, n]));
   const adj = new Map([...nodes.keys()].map((id) => [id, []]));
   const edges = scene.network.edges;
@@ -17,9 +21,30 @@ export function createGraph(scene) {
   // Step-free mode: only the building exits (at grade) count as ways out; stairs do not.
   // Stair-entry nodes stay walkable: they are the flat landings in front of the flights.
   let stepFree = false;
-  const open = () => allWaysOut.filter((id) => !blocked.has(id) && (!stepFree || nodes.get(id).type === 'Exit'));
+  const open = () => (stepFree && site.campus ? [...site.elevators]
+    : allWaysOut.filter((id) => !blocked.has(id) && (!stepFree || nodes.get(id).type === 'Exit')));
   const doorWidth = new Map(scene.doors.map((d) => [d.name, d.width]));
   const doorsOf = (space) => scene.doors.filter((d) => d.connects_to === space).map((d) => d.name);
+
+  // where a route to (or from) a space ends: its doors, or for corridors and links on the campus the
+  // network node in the middle of it
+  const middle = new Map();
+  function nodesOf(space) {
+    if (!site.campus || !site.isCirculation(space)) return doorsOf(space.name);
+    if (!middle.has(space.name)) {
+      let best = null;
+      for (const n of nodes.values()) {
+        if (!['Junction', 'Link', 'Vertex'].includes(n.type) || !inPolygon(n.pos, space)) continue;
+        const d = Math.hypot(n.pos[0] - space.label[0], n.pos[1] - space.label[1]);
+        if (!best || d < best.d) best = { id: n.id, d };
+      }
+      middle.set(space.name, best ? [best.id] : doorsOf(space.name));
+    }
+    return middle.get(space.name);
+  }
+  // links a route crosses from one building to the other: it passes every opening of the link
+  const linksOn = (ids) => site.links.filter((l) => l.openings.every((o) => ids.includes(o)))
+    .sort((a, b) => ids.indexOf(a.openings[0]) - ids.indexOf(b.openings[0]));
 
   // sources: Map(nodeId -> initial distance). Returns dist, prev, and the source each node came from.
   function dijkstra(sources) {
@@ -67,7 +92,8 @@ export function createGraph(scene) {
 
   // A route start: from a room (its doors), from a node, or from a free point (snapped to the network).
   // Returns { sources: Map, prefix(nodeId) -> leading points }.
-  function startFrom({ space, point, node, insideSpace }) {
+  function startFrom({ space, point, node, nodeIds, insideSpace }) {
+    if (nodeIds) return { sources: new Map(nodeIds.map((id) => [id, 0])), prefix: () => [] };
     if (node) return { sources: new Map([[node, 0]]), prefix: () => [] };
     if (space || insideSpace) {
       const ds = doorsOf(space || insideSpace);
@@ -97,11 +123,11 @@ export function createGraph(scene) {
     const clean = pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 1e-6);
     // narrowest door on the way (doors the route passes through, plus the start door)
     const widths = ids.filter((id) => doorWidth.has(id) && nodes.get(id).type !== 'Stair Entry').map((id) => doorWidth.get(id));
-    return { ids, points: clean, length: dist.get(target), target, narrowest: widths.length ? Math.min(...widths) : null, stepFree };
+    return { ids, points: clean, length: dist.get(target), target, links: linksOn(ids), narrowest: widths.length ? Math.min(...widths) : null, stepFree };
   }
 
   return {
-    nodes, edges, doorsOf, dijkstra, snap, pathTo,
+    nodes, edges, doorsOf, nodesOf, dijkstra, snap, pathTo,
     get waysOut() { return new Set(open()); },
     get stepFree() { return stepFree; },
     setStepFree(on) { stepFree = on; },
@@ -113,7 +139,7 @@ export function createGraph(scene) {
     toNearestExit(from) { return build(startFrom(from), open()); },
     // to the closest door of a space
     toSpace(from, space) {
-      const ds = doorsOf(space);
+      const ds = typeof space === 'string' ? doorsOf(space) : nodesOf(space);
       if (!ds.length) return null;
       return build(startFrom(from), ds);
     },
@@ -125,7 +151,8 @@ export function createGraph(scene) {
       const rows = new Map();
       for (const d of scene.doors) {
         if (d.type !== 'Door') continue;
-        const walk = Math.round(dist.get(d.name) * 10) / 10;
+        if (stepFree && site.elevators.includes(d.name)) continue;      // an elevator is not "near" itself
+        const walk = round1(dist.get(d.name));
         const row = { space: d.connects_to, door: d.name, way_out: origin.get(d.name), walk_m: walk, exact: dist.get(d.name) };
         const cur = rows.get(d.connects_to);
         if (!cur || walk < cur.walk_m) rows.set(d.connects_to, row);
@@ -133,6 +160,13 @@ export function createGraph(scene) {
       return [...rows.values()].sort((a, b) => b.walk_m - a.walk_m);
     },
   };
+}
+
+// one decimal; exact halves go to the even digit like Python's round(), so that the app and the
+// exported tables show the same figure
+export function round1(v) {
+  const t = v * 10; const f = Math.floor(t);
+  return (Math.abs(t - f - 0.5) < 1e-6 ? f + (f % 2) : Math.round(t)) / 10;
 }
 
 // "Stairwell (W)", "Exit S1" ... for a way-out node

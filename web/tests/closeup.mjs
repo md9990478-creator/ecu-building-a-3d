@@ -3,7 +3,7 @@
 import { chromium } from 'playwright';
 const views = JSON.parse(process.argv[2]);
 const out = process.argv[3] || 'screenshots';
-const url = process.argv[4] || 'http://127.0.0.1:5199/';
+const url = process.argv[4] || 'http://127.0.0.1:5199/?building=a';
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1400, height: 860 } });
 const errors = [];

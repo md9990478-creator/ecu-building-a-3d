@@ -9,7 +9,7 @@ const out = process.argv[3] || '../docs/frames';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
-await page.goto(`${url}?intro=0`);
+await page.goto(`${url}?building=a&intro=0`);
 await page.waitForFunction(() => window.__app?.ready, null, { timeout: 60000 });
 await page.addStyleTag({ content: '#search, #minimap { display: none !important; }' });
 

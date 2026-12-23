@@ -8,7 +8,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { CONFIG } from '../config.js';
 
 const EDGE = { Room: '#256abf', Hall: '#c4501f', Facility: '#b8436f', Service: '#8a8984', Stair: '#b83232', Courtyard: '#2e7d32' };
-const POINT = { Door: '#eb6834', 'Stair Entry': '#e34948', Junction: '#ffffff', Exit: '#0ca30c', Vertex: '#ffffff' };
+const POINT = { Door: '#eb6834', 'Stair Entry': '#e34948', Junction: '#ffffff', Exit: '#0ca30c', Link: '#d98a00', Vertex: '#ffffff' };
 
 function fatLines(segments, colors, width, h, frame) {
   const pos = []; const col = [];
@@ -28,7 +28,9 @@ function fatLines(segments, colors, width, h, frame) {
   return { mesh, total: segments.length };
 }
 
-export function buildVectors(scene, frame) {
+export function buildVectors(scene, frame, site) {
+  const spines = new Set(site.buildings.map((b) => b.spine));
+  const linkLines = new Set(['West Link', 'Central Link', 'East Link']);
   const h = CONFIG.floorThickness + 0.06;
   const group = new THREE.Group();
   group.name = 'vectors';
@@ -44,9 +46,9 @@ export function buildVectors(scene, frame) {
   }
   // Layer B: network edges, spine first
   const nodes = new Map(scene.network.nodes.map((n) => [n.id, n]));
-  const edges = [...scene.network.edges].sort((a, b) => (a.line === 'Main Corridor Spine' ? -1 : 0) - (b.line === 'Main Corridor Spine' ? -1 : 0));
+  const edges = [...scene.network.edges].sort((a, b) => (spines.has(a.line) ? -1 : 0) - (spines.has(b.line) ? -1 : 0));
   const netSegs = edges.map((e) => [nodes.get(e.a).pos, nodes.get(e.b).pos]);
-  const netCols = edges.map((e) => (e.line === 'Main Corridor Spine' ? '#0d366b' : e.line.startsWith('Access') ? '#3d3d3a' : '#6250d6'));
+  const netCols = edges.map((e) => (spines.has(e.line) ? '#0d366b' : linkLines.has(e.line) ? '#d98a00' : e.line.startsWith('Access') ? '#3d3d3a' : '#6250d6'));
 
   const A = fatLines(polySegs, polyCols, 2.2, h, frame);
   const B = fatLines(netSegs, netCols, 3.2, h + 0.01, frame);

@@ -3,7 +3,7 @@
 import { CONFIG } from '../config.js';
 import { dataColorOf } from '../build/floors.js';
 
-export function createMinimap(scene, { onClick }) {
+export function createMinimap(scene, site, { onClick }) {
   const canvas = document.getElementById('minimap');
   const ctx = canvas.getContext('2d');
   const [minX, minY, maxX, maxY] = scene.meta.bounds;
@@ -37,14 +37,23 @@ export function createMinimap(scene, { onClick }) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     for (const s of scene.spaces) {
       g.beginPath(); poly(s.outer);
-      g.fillStyle = s.category === 'Service' && /Corridor|Lobby|Passage/.test(s.name) ? '#f3f2ee' : dataColorOf(s);
+      g.fillStyle = site.isLink(s) ? CONFIG.campus.linkColor : site.isCirculation(s) ? '#f3f2ee' : dataColorOf(s);
       g.fill();
     }
-    g.beginPath(); poly(scene.meta.outline);
+    g.beginPath(); [scene.meta.outline, ...(scene.meta.outlineHoles || [])].forEach(poly);
     g.strokeStyle = '#3d3d3a'; g.lineWidth = 1.2 * (scale / 4); g.stroke();
-    for (const s of scene.spaces.slice(0, 29)) {
+    for (const s of scene.spaces.filter((x) => !site.isCirculation(x))) {
       g.beginPath(); poly(s.outer);
       g.strokeStyle = 'rgba(60,60,58,0.55)'; g.lineWidth = 0.6 * (scale / 4); g.stroke();
+    }
+    if (site.campus) {                        // which building is which
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (const b of site.buildings) {
+        const hall = scene.spaces.find((x) => x.name === b.hall);
+        const [x, y] = px(...hall.label);
+        g.font = `700 ${Math.round(9 * scale)}px system-ui, "Segoe UI", sans-serif`;
+        g.fillStyle = 'rgba(31,35,40,0.55)'; g.fillText(b.id, x, y + scale * 0.5);
+      }
     }
     off.getContext('2d').drawImage(canvas, 0, 0);
     base = off;

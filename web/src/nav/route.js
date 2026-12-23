@@ -30,7 +30,8 @@ function resample(points, step) {
   return out;
 }
 
-export function createRouteView(frame, floorAt) {
+// `through`: also draw the route faintly through walls, with a pin at both ends (campus overview).
+export function createRouteView(frame, floorAt, { through = false } = {}) {
   const R = CONFIG.route;
   const group = new THREE.Group();
   group.name = 'route';
@@ -47,6 +48,29 @@ export function createRouteView(frame, floorAt) {
   ring.rotation.x = -Math.PI / 2;
   const startDot = new THREE.Mesh(new THREE.CircleGeometry(0.22, 24), ring.material);
   startDot.rotation.x = -Math.PI / 2;
+  const ghostMat = new THREE.MeshBasicMaterial({
+    color: R.colors.exit, transparent: true, opacity: 0.5, depthWrite: false, depthTest: false, side: THREE.DoubleSide, toneMapped: false,
+  });
+  const pin = (color) => {
+    const g = new THREE.Group();
+    const m = new THREE.MeshBasicMaterial({ color, toneMapped: false, depthTest: false, transparent: true });
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.75, 20, 14), m);
+    head.position.y = 5.6;
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.52, 1.7, 20), m);
+    tip.rotation.x = Math.PI; tip.position.y = 4.35;
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.6, 8), m);
+    stem.position.y = 1.8;
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 10), new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false, depthTest: false, transparent: true }));
+    dot.position.set(0, 5.6, 0);
+    for (const o of [head, tip, stem]) o.renderOrder = 20;
+    dot.renderOrder = 21;
+    g.add(stem, tip, head, dot);
+    g.userData.mat = m;
+    return g;
+  };
+  const pins = through ? [pin(R.pinStart), pin(R.colors.exit)] : [];
+  let pinsOn = true;
+  let ghost = null;
   let ribbon = null;
   let glow = null;
   let t = 0;
@@ -95,13 +119,24 @@ export function createRouteView(frame, floorAt) {
       ring.position.copy(frame.toThree(end[0], end[1], y(end[0], end[1], R.lift + 0.02)));
       startDot.position.copy(frame.toThree(st[0], st[1], y(st[0], st[1], R.lift + 0.02)));
       group.add(glow, ribbon, ring, startDot);
+      if (through) {
+        ghostMat.color.set(color);
+        ghost = new THREE.Mesh(strip(pts, R.width * 1.7, R.lift), ghostMat);
+        ghost.renderOrder = 4;
+        pins[1].userData.mat.color.set(color);
+        pins[0].position.copy(startDot.position); pins[1].position.copy(ring.position);
+        group.add(ghost, ...pins);
+        this.setOverview(pinsOn);
+      }
     },
     clear() {
-      for (const m of [ribbon, glow]) if (m) { m.geometry.dispose(); group.remove(m); }
-      group.remove(ring, startDot);
-      ribbon = glow = null;
+      for (const m of [ribbon, glow, ghost]) if (m) { m.geometry.dispose(); group.remove(m); }
+      group.remove(ring, startDot, ...pins);
+      ribbon = glow = ghost = null;
       current = null;
     },
+    // the see-through line and the pins are for the overview; while walking the route is on the floor only
+    setOverview(on) { pinsOn = on; for (const o of [ghost, ...pins]) if (o) o.visible = on; },
     update(dt) {
       if (!ribbon) return;
       t += dt;

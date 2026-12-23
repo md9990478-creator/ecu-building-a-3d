@@ -19,7 +19,8 @@ function paint(geom, color) {
   return geom;
 }
 
-export function buildFloors(scene, frame, renderer) {
+// slab: false when something else closes the gaps between the floors (the bases of the campus)
+export function buildFloors(scene, frame, renderer, { slab: withSlab = true } = {}) {
   const t = CONFIG.floorThickness;
   const realistic = new THREE.Group();
   realistic.name = 'floors-realistic';
@@ -45,7 +46,7 @@ export function buildFloors(scene, frame, renderer) {
 
   // building slab under everything (fills the thin gaps between room floors)
   const slab = new THREE.Mesh(
-    mergeGeometries(scene.meta.slab.map((p) => prism(p, frame, -0.12, 0.01))),
+    withSlab ? mergeGeometries(scene.meta.slab.map((p) => prism(p, frame, -0.12, 0.01))) : new THREE.BufferGeometry(),
     new THREE.MeshStandardMaterial({ color: CONFIG.colors.slab, roughness: 1 }),
   );
   slab.receiveShadow = true;
@@ -73,7 +74,8 @@ export function buildFloors(scene, frame, renderer) {
   evac.visible = false;
 
   const group = new THREE.Group();
-  group.add(slab, realistic, data, evac, hover);
+  if (withSlab) group.add(slab);
+  group.add(realistic, data, evac, hover);
   let look = 'realistic';
   return {
     group,

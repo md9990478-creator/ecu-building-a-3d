@@ -4,25 +4,27 @@
 //     never crosses a wall segment and never ends up closer to a wall than the collision radius.
 //  3. Tiers: walk up a radial aisle of Lecture Hall A1 -> eye height rises smoothly to the back.
 //  4. 400 px touch phone: Enter a room, drag the virtual joystick -> the player moves.
-// Usage: node tests/walk.mjs [url] [outDir]
+// Building A alone (?building=a). Usage: node tests/walk.mjs [url] [outDir]
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
-const url = process.argv[2] || 'http://127.0.0.1:5199/';
+const url = process.argv[2] || 'http://127.0.0.1:5199/?building=a';
 const out = process.argv[3] || 'screenshots';
 mkdirSync(out, { recursive: true });
 const results = {};
 let failed = false;
 const check = (name, ok, info) => { results[name] = { ok, ...info }; if (!ok) failed = true; };
 
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+// GPU=1 uses the real graphics card (much faster than the software renderer)
+const browser = await chromium.launch({ args: process.env.GPU ? ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
 const page = await ctx.newPage();
+page.setDefaultTimeout(120000);
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(url);
-await page.waitForFunction(() => window.__app?.ready, null, { timeout: 60000 });
+await page.waitForFunction(() => window.__app?.ready, null, { timeout: 120000 });
 
 // ---- 1. keyboard walks into walls --------------------------------------------------------
 // The player may leave a room only through one of its doors: every point where the track
@@ -180,16 +182,17 @@ await page.evaluate(async () => {
 });
 await page.screenshot({ path: `${out}/walk-spawn-entrance.png` });
 await page.keyboard.press('Escape');
-await page.waitForFunction(() => window.__app.mode === 'overview', null, { timeout: 15000 });
+await page.waitForFunction(() => window.__app.mode === 'overview', null, { timeout: 120000 });
 check('Esc flies back to overview', true, {});
 
 // ---- 4. phone, 400 px, touch -----------------------------------------------------------------
 const phone = await browser.newContext({ viewport: { width: 400, height: 800 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
 const pp = await phone.newPage();
+pp.setDefaultTimeout(120000);
 pp.on('pageerror', (e) => errors.push(String(e)));
 pp.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await pp.goto(url);
-await pp.waitForFunction(() => window.__app?.ready, null, { timeout: 60000 });
+await pp.waitForFunction(() => window.__app?.ready, null, { timeout: 120000 });
 await pp.screenshot({ path: `${out}/phone-overview.png` });
 const mob = await pp.evaluate(async () => {
   const a = window.__app;
@@ -199,7 +202,7 @@ const mob = await pp.evaluate(async () => {
 });
 await pp.screenshot({ path: `${out}/phone-card.png` });
 await pp.evaluate(() => document.getElementById('card-enter').click());
-await pp.waitForFunction(() => window.__app.mode === 'walk', null, { timeout: 15000 });
+await pp.waitForFunction(() => window.__app.mode === 'walk', null, { timeout: 120000 });
 const before = await pp.evaluate(() => [...window.__app.walk.pos]);
 const canvas = await pp.$('canvas');
 const box = await canvas.boundingBox();

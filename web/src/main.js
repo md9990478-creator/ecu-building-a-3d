@@ -1,10 +1,13 @@
-// ECU Building A · 1st Floor — renderer, scene, loop.
+// ECU Campus, 1st floor — renderer, scene, loop. Default: Buildings A and B with their links
+// (campus.json); ?building=a shows Building A alone (scene.json), as in the first release.
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { makeFrame, inPolygon } from './build/geo.js';
 import { buildFloors } from './build/floors.js';
 import { buildWalls } from './build/walls.js';
-import { buildPlan } from './build/plan.js';
+import { buildPlans } from './build/plan.js';
+import { buildSurroundings } from './build/surroundings.js';
+import { describeSite, wantsCampus } from './site.js';
 import { buildTiers } from './build/tiers.js';
 import { buildSigns } from './build/signs.js';
 import { buildMurals, paintMural } from './build/mural.js';
@@ -17,9 +20,9 @@ import { createWalk } from './controls/walk.js';
 import { createAvatar } from './controls/avatar.js';
 import { createTouch, isTouch } from './controls/touch.js';
 import { createFly } from './controls/fly.js';
-import { buildHallCeiling } from './build/ceiling.js';
+import { buildHallCeilings } from './build/ceiling.js';
 import { createRoomCard } from './ui/roomcard.js';
-import { createGraph, wayOutLabel, walkTime } from './nav/graph.js';
+import { createGraph, wayOutLabel, walkTime, round1 } from './nav/graph.js';
 import { createRouteView } from './nav/route.js';
 import { createSearch } from './ui/search.js';
 import { createMinimap } from './ui/minimap.js';
@@ -34,12 +37,19 @@ import { loadJSON } from './ui/loading.js';
 const BASE = import.meta.env.BASE_URL;
 
 async function start() {
-  const data = await loadJSON(`${BASE}scene.json`);
+  const wantCampus = wantsCampus();
+  document.body.classList.toggle('campus', wantCampus);
+  if (!wantCampus) applyBuildingAText();
+  const data = await loadJSON(`${BASE}${wantCampus ? 'campus' : 'scene'}.json`);
+  const site = describeSite(data);
+  const campus = site.campus;
+  const K = CONFIG.campus;
+  fillCounts(data, site);
   const frame = makeFrame(data);
 
   // --- renderer / scene / camera -----------------------------------------
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.pixelRatioMax));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, campus ? K.pixelRatioMax : CONFIG.pixelRatioMax));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -51,17 +61,17 @@ async function start() {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(CONFIG.colors.background);
-  const camera = new THREE.PerspectiveCamera(CONFIG.overview.fov, window.innerWidth / window.innerHeight, 0.1, 600);
+  const camera = new THREE.PerspectiveCamera(CONFIG.overview.fov, window.innerWidth / window.innerHeight, campus ? K.near : 0.1, campus ? K.far : 600);
 
   // --- lights: soft daylight, one shadow-casting sun fitted to the building --
   const L = CONFIG.light;
   scene.add(new THREE.HemisphereLight(L.hemiSky, L.hemiGround, L.hemiIntensity));
   const sun = new THREE.DirectionalLight(L.sunColor, L.sunIntensity);
   const [w, d] = frame.size;
-  const radius = Math.hypot(w, d) / 2 + 2;
+  const radius = Math.hypot(w, d) / 2 + (campus ? 8 : 2);
   sun.position.set(...L.sunDir).normalize().multiplyScalar(radius * 2);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(L.shadowMapSize, L.shadowMapSize);
+  sun.shadow.mapSize.setScalar(campus ? K.shadowMapSize : L.shadowMapSize);
   Object.assign(sun.shadow.camera, { left: -radius, right: radius, top: radius, bottom: -radius, near: 1, far: radius * 4 });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.05;
@@ -74,21 +84,29 @@ async function start() {
   scene.environmentIntensity = CONFIG.light.envIntensity;
 
   // --- ground (with holes where stair pits go below it) -----------------------
-  const groundShape = new THREE.Shape().absarc(0, 0, 220, 0, Math.PI * 2);
-  for (const pit of data.pits) groundShape.holes.push(new THREE.Path(shapeOf(pit, frame).getPoints()));
-  const ground = new THREE.Mesh(
-    new THREE.ShapeGeometry(groundShape, 48),
-    new THREE.MeshStandardMaterial({ color: CONFIG.colors.ground, roughness: 1 }),
-  );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.13;
-  ground.receiveShadow = true;
-  scene.add(ground);
+  // On the campus the ground lies one floor lower, with the plaza and the bases of the buildings on it.
+  const stage = campus ? buildSurroundings(data, site, frame, renderer) : null;
+  let ground;
+  if (campus) {
+    ground = stage.ground;
+    scene.add(stage.group, stage.links);
+  } else {
+    const groundShape = new THREE.Shape().absarc(0, 0, 220, 0, Math.PI * 2);
+    for (const pit of data.pits) groundShape.holes.push(new THREE.Path(shapeOf(pit, frame).getPoints()));
+    ground = new THREE.Mesh(
+      new THREE.ShapeGeometry(groundShape, 48),
+      new THREE.MeshStandardMaterial({ color: CONFIG.colors.ground, roughness: 1 }),
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.13;
+    ground.receiveShadow = true;
+    scene.add(ground);
+  }
 
-  // --- building, generated from scene.json ------------------------------------
-  const floors = buildFloors(data, frame, renderer);
-  const walls = buildWalls(data, frame);
-  const plan = buildPlan(data, frame, `${BASE}${data.meta.plan.image}`);
+  // --- building(s), generated from the data ------------------------------------
+  const { floors, walls } = campus ? buildCampusParts(data, site, frame, renderer, stage)
+    : { floors: buildFloors(data, frame, renderer), walls: buildWalls(data, frame) };
+  const plan = buildPlans(site, frame, BASE);
   const tiers = buildTiers(data, frame, renderer);
   const furniture = buildFurniture(data, frame);
   const signs = buildSigns(data, frame);
@@ -97,10 +115,19 @@ async function start() {
   const lift = CONFIG.floorThickness;           // furniture stands on the floor slab
   furniture.group.position.y = lift;
   signs.position.y = lift;
-  scene.add(floors.group, walls.group, tiers, furniture.group, signs, plan);
+  scene.add(floors.group, walls.group, tiers, furniture.group, signs, plan.group);
 
   // --- overview controls + hover ----------------------------------------------
-  const overview = createOverview(camera, renderer.domElement);
+  // on the campus the camera is placed so that a building, a route or everything fits the free part of the screen
+  const cornersOf = ([x0, y0, x1, y1], low = 0) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+    .flatMap(([x, y]) => [frame.toThree(x, y, low), frame.toThree(x, y, 3.2)]);
+  const campusPoints = cornersOf(data.meta.outlineBounds, campus ? data.surroundings.groundLevel : 0);
+  const narrow = () => window.innerWidth <= 560;
+  const inset = (panel = false) => (narrow() ? { top: (panel ? 300 : 190) / window.innerHeight, bottom: 110 / window.innerHeight }
+    : { top: (panel ? 140 : 60) / window.innerHeight, bottom: 70 / window.innerHeight, left: panel ? 300 / window.innerWidth : 0 });
+  const overview = createOverview(camera, renderer.domElement, campus ? { maxDistance: K.maxDistance, home: campusPoints } : {});
+  const homeView = () => overview.fit(campusPoints, CONFIG.overview.startDir, { inset: inset(), margin: narrow() ? 0.88 : K.fitMargin });
+  if (campus) overview.jumpTo(homeView());
   const raycaster = new THREE.Raycaster();
   const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -CONFIG.floorThickness);
   const pointer = new THREE.Vector2();
@@ -115,6 +142,7 @@ async function start() {
 
   let floorLook = 'realistic';
   let evacOn = false;
+  let evacCut = false;             // the evacuation view switched Cutaway on
   const ui = initUI({
     onCutaway: (on) => {
       walls.setCutaway(on);
@@ -128,8 +156,11 @@ async function start() {
 
   // --- walk mode ------------------------------------------------------------------
   const W = CONFIG.walk;
-  const collider = buildCollider(data, W.radius);
-  const ceiling = buildHallCeiling(data, frame);
+  // the campus exits lead to steps that are only decoration, so walking stops at the exit doors
+  const exitDoors = data.doors.filter((x) => x.type === 'Exit');
+  const barriers = campus ? exitDoors.map((x) => [-1, 1].map((s) => [x.pos[0] + s * x.dir[0] * (x.width / 2 + 0.1), x.pos[1] + s * x.dir[1] * (x.width / 2 + 0.1)])) : [];
+  const collider = buildCollider(data, W.radius, barriers);
+  const ceiling = buildHallCeilings(data, frame);
   scene.add(ceiling.group);
   const touch = createTouch(renderer.domElement, (dx, dy, s) => walk.look(dx, dy, s));
   const walk = createWalk({ camera, dom: renderer.domElement, frame, collider, touch });
@@ -141,6 +172,7 @@ async function start() {
   const overlay = $('walk-overlay');
   let mode = 'overview';           // overview | flying | walk
   let lockFailed = false;
+  let hudSpace = null;             // name shown at the top of the screen while walking
   let cutawayWasOn = false;
 
   const setModeButtons = (m) => {
@@ -164,9 +196,10 @@ async function start() {
   function spawn() {
     const d = data.doors.find((x) => x.name === W.spawn.from);
     let n = [-d.dir[1], d.dir[0]];
-    const inside = (p) => inPolygon(p, { outer: data.meta.outline, holes: [] });
+    const { inside } = site;
+    const inset = campus ? K.spawnInset : W.spawn.inset;     // room for the camera behind the student
     if (!inside([d.pos[0] + n[0] * 0.5, d.pos[1] + n[1] * 0.5])) n = [-n[0], -n[1]];
-    const pos = [d.pos[0] + n[0] * W.spawn.inset, d.pos[1] + n[1] * W.spawn.inset];
+    const pos = [d.pos[0] + n[0] * inset, d.pos[1] + n[1] * inset];
     return { pos, look: [pos[0] + n[0] * 5, pos[1] + n[1] * 5] };
   }
 
@@ -181,7 +214,9 @@ async function start() {
     const floorZ = collider.floorAt(pos[0], pos[1]) + CONFIG.floorThickness + W.eyeHeight;
     const eye = frame.toThree(pos[0], pos[1], floorZ);
     const tgt = frame.toThree(look[0], look[1], floorZ - 0.15);
-    camera.fov = W.fov; camera.updateProjectionMatrix();
+    overview.stop();
+    routeView.setOverview(false);
+    camera.fov = W.fov; camera.near = 0.1; camera.updateProjectionMatrix();
     if (!instant) await fly.to(eye, tgt, W.flySeconds);
     walk.start(pos, look);
     avatar.reset();
@@ -210,7 +245,8 @@ async function start() {
     touch.setEnabled(false);
     overlay.hidden = true;
     hud.hidden = true;
-    ceiling.group.visible = false;
+    ceiling.setInside(null);
+    hudSpace = null;
     minimap.setPlayer(null);
     document.body.classList.remove('walking');
     $('btn-cutaway').disabled = false;
@@ -224,6 +260,8 @@ async function start() {
     if (!instant) await fly.to(to, target, W.flySeconds);
     else { camera.position.copy(to); camera.lookAt(target); }
     overview.controls.target.copy(target);
+    if (campus) { camera.near = K.near; camera.updateProjectionMatrix(); }
+    routeView.setOverview(true);
     overview.controls.enabled = true;
     overview.controls.update();
     if (cutawayWasOn) $('btn-cutaway').click();
@@ -246,19 +284,31 @@ async function start() {
   $('btn-walk').addEventListener('click', () => { if (mode === 'overview') enterWalk(spawn()); });
   $('btn-overview').addEventListener('click', () => { if (mode === 'walk') exitWalk(); });
 
-  const card = createRoomCard(data, {
+  const card = createRoomCard(data, site, {
     onEnter: (space) => enterWalk(entryFor(space)),
-    evacOf: (name) => evacLive.get(name),          // live: follows blocked exits
+    wayOutName: (id) => wayOutLabel(data, id),
+    evacOf: (name) => {                            // live: follows blocked exits
+      const row = evacLive.get(name);
+      const s = !row && campus && data.spaces.find((x) => x.name === name);
+      const ids = s ? graph.nodesOf(s) : [];
+      if (!ids.length) return row;
+      const r = graph.toNearestExit({ nodeIds: ids });
+      return { way_out: r.target, walk_m: round1(r.length) };
+    },
   });
 
   // --- wayfinding -------------------------------------------------------------------
   const R = CONFIG.route;
-  const graph = createGraph(data);
-  const routeView = createRouteView(frame, collider.floorAt);
+  const graph = createGraph(data, site);
+  const routeView = createRouteView(frame, collider.floorAt, { through: campus });
   scene.add(routeView.group);
-  const minimap = createMinimap(data, { onClick: minimapClick });
+  const minimap = createMinimap(data, site, { onClick: minimapClick });
   let query = null;                 // { kind: 'exit' | 'to', space?, fromSpace? } -> re-routed while walking
-  const unitAt = (p) => data.spaces.find((s) => !/Corridor|Lobby|Passage/.test(s.name) && inPolygon(p, s));
+  const unitAt = (p) => data.spaces.find((s) => !site.isCirculation(s) && inPolygon(p, s));
+  // where routes start in the overview: null = Building A's main entrance (chosen in the "From" field)
+  let startSpace = null;
+  const ENTRANCE = `Main entrance (${wayOutLabel(data, R.startNode)})`;
+  const outWord = () => (campus && graph.stepFree ? 'elevator' : 'way out');
 
   function from(fromSpace) {
     if (mode === 'walk') {
@@ -267,7 +317,8 @@ async function start() {
       return inside && graph.doorsOf(inside.name).length ? { point: p, insideSpace: inside.name } : { point: p };
     }
     if (fromSpace) {
-      return graph.doorsOf(fromSpace.name).length ? { space: fromSpace.name } : { point: fromSpace.label };
+      const ids = graph.nodesOf(fromSpace);
+      return ids.length ? { nodeIds: ids } : { point: fromSpace.label };
     }
     return { node: R.startNode };
   }
@@ -275,8 +326,9 @@ async function start() {
   function showRoute(route, kind, title, meta) {
     const panel = $('route-panel');
     if (!route) {
-      routeView.clear(); minimap.setRoute(null);
+      routeView.clear(); minimap.setRoute(null); labels.pin([]);
       panel.hidden = false;
+      $('route-via').hidden = true;
       $('route-title').textContent = title;
       $('route-meta').textContent = meta || '';
       return;
@@ -286,43 +338,108 @@ async function start() {
     panel.style.setProperty('--route', R.colors[kind]);
     $('route-title').textContent = title;
     $('route-meta').textContent = meta;
+    const via = $('route-via');                       // the link(s) between the buildings on this route
+    via.hidden = !route.links.length;
+    via.textContent = route.links.length ? `Crosses the ${route.links.map((l) => l.name).join(' and the ')}` : '';
     panel.hidden = false;
+  }
+  // campus overview: fly to a view that shows the whole route
+  function frameRoute() {
+    const r = routeView.route;
+    if (!campus || mode !== 'overview' || !r) return;
+    setFocusButton(null);
+    overview.flyTo(overview.fit(r.points.flatMap((p) => [frame.toThree(p[0], p[1], 0), frame.toThree(p[0], p[1], 6)]), K.routeDir, { margin: 0.84, minDistance: 42, inset: inset(true) }));
   }
 
   function routeToExit(fromSpace) {
     query = { kind: 'exit', fromSpace };
     const r = graph.toNearestExit(from(fromSpace));
     const start = mode === 'walk' ? 'from here' : `from ${fromSpace ? fromSpace.name : 'the main entrance'}`;
-    showRoute(r, 'exit', `${graph.stepFree ? '♿ ' : ''}${r.length.toFixed(1)} m to ${wayOutLabel(data, r.target)}`,
-      `≈ ${walkTime(r.length, R.walkingSpeed)} walk at ${R.walkingSpeed} m/s · ${start}${stepNote(r)}`);
+    if (campus && mode !== 'walk') labels.pin([fromSpace?.name, data.doors.find((x) => x.name === r.target)?.connects_to].filter(Boolean));
+    showRoute(r, 'exit', `${graph.stepFree ? '♿ ' : ''}${round1(r.length).toFixed(1)} m to ${wayOutLabel(data, r.target)}`,
+      `≈ ${walkTime(r.length, R.walkingSpeed)} walk at ${R.walkingSpeed} m/s · ${start}${stepNote(r)}${campus && graph.stepFree ? ' · everyday access, not a fire route' : ''}`);
     return r;
   }
   const stepNote = (r) => (graph.stepFree ? ` · step-free, narrowest door ${r.narrowest?.toFixed(1) ?? '—'} m` : '');
   function takeMeTo(space) {
     query = { kind: 'to', space };
     if (graph.stepFree && (space.kind === 'stair' || space.kind === 'external_stair')) {
-      showRoute(null, 'to', `♿ ${space.name}`, 'Not step-free: this is a stair. Use an exit or an elevator instead.');
+      showRoute(null, 'to', `♿ ${space.name}`, campus ? 'Not step-free: this is a stair. Use an elevator instead.' : 'Not step-free: this is a stair. Use an exit or an elevator instead.');
       return null;
     }
-    const r = graph.toSpace(from(), space.name);
+    const origin = mode === 'walk' ? null : startSpace;
+    if (origin && origin.name === space.name) {
+      showRoute(null, 'to', space.name, 'The start and the destination are the same place');
+      return null;
+    }
+    const r = origin?.kind === 'courtyard' ? null : graph.toSpace(from(origin), campus ? space : space.name);
     if (!r) {
-      showRoute(null, 'to', space.name, space.kind === 'courtyard'
+      showRoute(null, 'to', space.name, (origin?.kind === 'courtyard' || space.kind === 'courtyard')
         ? 'Open-air courtyard: seen through the glazing, not on the walking network' : 'No door on the walking network');
       return null;
     }
-    const start = mode === 'walk' ? 'from here' : 'from the main entrance (Exit S1)';
-    showRoute(r, 'to', `${graph.stepFree ? '♿ ' : ''}${r.length.toFixed(1)} m to ${space.name}`, `≈ ${walkTime(r.length, R.walkingSpeed)} walk · ${start}${stepNote(r)}`);
+    const start = mode === 'walk' ? 'from here' : origin ? `from ${origin.name}` : 'from the main entrance (Exit S1)';
+    if (campus && mode !== 'walk') labels.pin([origin?.name, space.name].filter(Boolean));
+    showRoute(r, 'to', `${graph.stepFree ? '♿ ' : ''}${round1(r.length).toFixed(1)} m to ${space.name}`, `≈ ${walkTime(r.length, R.walkingSpeed)} walk · ${start}${stepNote(r)}`);
     return r;
   }
-  function clearRoute() { query = null; routeView.clear(); minimap.setRoute(null); $('route-panel').hidden = true; }
+  function clearRoute() { query = null; routeView.clear(); minimap.setRoute(null); labels.pin([]); $('route-panel').hidden = true; if (campus) search.input.value = ''; }
   $('route-clear').addEventListener('click', clearRoute);
-  $('card-exit-route').addEventListener('click', () => card.space && routeToExit(card.space));
-  $('card-take').addEventListener('click', () => card.space && takeMeTo(card.space));
+  $('card-exit-route').addEventListener('click', () => { if (card.space) { routeToExit(card.space); frameRoute(); } });
+  $('card-take').addEventListener('click', () => { if (card.space) { takeMeTo(card.space); frameRoute(); } });
 
+  const tagOf = campus ? (s) => (s.building ? (site.isLink(s) ? 'Link A–B' : site.buildingName(s.building)) : '') : null;
   const search = createSearch(data.spaces, (space) => {
-    if (mode === 'overview') card.show(space);
+    if (mode === 'overview' && !(campus && narrow())) card.show(space);
     takeMeTo(space);
-  });
+    frameRoute();
+  }, { tagOf, limit: campus ? 8 : 6 });
+  // campus: the start of the route can be chosen too, and a few ready examples are one click away
+  const fromInput = $('from-input');
+  const entrance = { name: ENTRANCE, entrance: true };
+  function setStart(space) {
+    startSpace = space && !space.entrance ? space : null;
+    fromInput.value = startSpace ? startSpace.name : '';
+    if (query?.kind === 'to' && mode === 'overview') { takeMeTo(query.space); frameRoute(); }
+  }
+  function routeBetween(a, b) {                       // names; a = null: the main entrance
+    const byName = (n) => data.spaces.find((s) => s.name === n);
+    query = null;
+    setStart(a ? byName(a) : null);
+    search.input.value = b;
+    const r = takeMeTo(byName(b));
+    frameRoute();
+    return r;
+  }
+  if (campus) {
+    createSearch(data.spaces, (s) => { setStart(s); if (!query) search.focus(); }, { inputId: 'from-input', listId: 'from-results', tagOf, limit: 8, extra: [entrance] });
+    fromInput.placeholder = ENTRANCE;
+    // left empty (or with a half-typed name): back to what is really used as the start
+    fromInput.addEventListener('blur', () => setTimeout(() => {
+      if (document.activeElement === fromInput) return;
+      if (!fromInput.value.trim() && startSpace) setStart(null);
+      else fromInput.value = startSpace ? startSpace.name : '';
+    }, 150));
+    $('swap').addEventListener('click', () => {
+      if (query?.kind !== 'to' || !startSpace) return;
+      const [a, b] = [startSpace.name, query.space.name];
+      routeBetween(b, a);
+    });
+    $('card-start').addEventListener('click', () => {
+      if (!card.space) return;
+      setStart(card.space);
+      if (query?.kind !== 'to') search.focus();
+    });
+    for (const [a, b] of K.examples) {
+      if (![a, b].every((n) => data.spaces.some((s) => s.name === n))) continue;
+      const btn = document.createElement('button');
+      const short = (n) => n.replace(/^(Room|Lecture) /, '').replace(/^Meeting Room/, 'Meeting').replace(/^Office \((.*)\)$/, '$1');
+      btn.textContent = `${short(a)} → ${short(b)}`;
+      btn.title = `Route from ${a} to ${b}`;
+      btn.addEventListener('click', () => { card.hide(); routeBetween(a, b); });
+      $('examples').appendChild(btn);
+    }
+  }
   function find() {
     if (mode === 'walk' && walk.controls.isLocked) { keepWalking = true; walk.controls.unlock(); }
     search.focus();
@@ -375,6 +492,9 @@ async function start() {
       : `${why}. ${worse.length} room${worse.length === 1 ? '' : 's'} now walk farther`
         + (worse.length ? `; worst <b>${worse[0].r.space}</b> ${baseline.get(worse[0].r.space).walk_m.toFixed(1)} → ${worse[0].r.walk_m.toFixed(1)} m (+${worse[0].d.toFixed(1)} m)` : '')
         + `. Average ${mean([...baseline.values()]).toFixed(1)} → ${mean(evacRows).toFixed(1)} m.`;
+    if (campus && graph.stepFree) {
+      $('evac-impact').innerHTML = `<b>♿ Nearest elevator</b>, average ${mean(evacRows).toFixed(1)} m. Everyday access, not a fire route: in a fire, elevators are not used.`;
+    }
     if (query && mode === 'overview') (query.kind === 'exit' ? routeToExit(query.fromSpace) : takeMeTo(query.space));
     if (card.space) card.show(card.space);
     markers.refresh();
@@ -386,7 +506,7 @@ async function start() {
     grp.name = 'way-out-markers';
     grp.visible = false;
     const geo = new THREE.CylinderGeometry(0.32, 0.32, 2.6, 20, 1, true);
-    const list = graph.allWaysOut.map((id) => {
+    const list = [...graph.allWaysOut, ...site.elevators].map((id) => {
       const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.75, side: THREE.DoubleSide, toneMapped: false, depthWrite: false });
       const mk = new THREE.Mesh(geo, mat);
       const p = graph.nodes.get(id).pos;
@@ -401,6 +521,9 @@ async function start() {
       refresh() {
         for (const mk of list) {
           const id = mk.userData.wayOut;
+          const isLift = site.elevators.includes(id);
+          if (campus) mk.visible = isLift === graph.stepFree;       // elevators in step-free mode, ways out otherwise
+          if (isLift) { mk.material.color.set('#2f7bf6'); continue; }
           const notStepFree = graph.stepFree && graph.nodes.get(id).type !== 'Exit';
           mk.material.color.set(graph.blocked.has(id) ? '#d0322b' : notStepFree ? '#9aa1a8' : '#16b45a');
         }
@@ -409,11 +532,24 @@ async function start() {
   })();
 
   function setBlocked(id, on) {
+    if (campus && graph.stepFree) return;             // elevators are shown then, not ways out
     if (on && graph.openWaysOut().filter((x) => x !== id).length === 0) return;   // keep at least one way out
     graph.setBlocked(id, on);
     sim.stop();
     for (const b of document.querySelectorAll('#ways-list button')) b.setAttribute('aria-pressed', String(graph.blocked.has(b.dataset.id)));
     refreshEvac();
+  }
+  const groupOf = new Map();                      // campus: the list is grouped by building
+  if (campus) {
+    for (const bd of site.buildings) {
+      const box = document.createElement('div');
+      box.className = 'group';
+      const h = document.createElement('span');
+      h.className = 'sub'; h.textContent = bd.name;
+      box.append(h);
+      $('ways-list').append(box);
+      groupOf.set(bd.id, box);
+    }
   }
   for (const id of graph.allWaysOut) {
     const b = document.createElement('button');
@@ -421,10 +557,10 @@ async function start() {
     b.textContent = wayOutLabel(data, id);
     b.setAttribute('aria-pressed', 'false');
     b.addEventListener('click', () => setBlocked(id, !graph.blocked.has(id)));
-    $('ways-list').appendChild(b);
+    (groupOf.get(data.doors.find((x) => x.name === id)?.building) || $('ways-list')).appendChild(b);
   }
 
-  const sim = createSim(data, frame, graph, collider.floorAt);
+  const sim = createSim(data, frame, graph, collider.floorAt, site);
   scene.add(sim.group);
   sim.on((st) => {
     const el = $('sim-status');
@@ -436,6 +572,7 @@ async function start() {
       : `All <b>${st.total}</b> people out in <b>${Math.round(st.predicted)} s</b>; last from ${st.last.space}.<br><span class="sub">${per}<br>Free flow at ~1.3 m/s, no congestion modelled.</span>`;
   });
   $('sim-start').addEventListener('click', () => {
+    if (campus && graph.stepFree) return;
     if (sim.running) { sim.stop(); return; }
     if ($('btn-cutaway').getAttribute('aria-pressed') !== 'true') $('btn-cutaway').click();
     sim.start();
@@ -444,6 +581,16 @@ async function start() {
   function setStepFree(on) {
     graph.setStepFree(on);
     // step-free needs at least one open building exit
+    if (campus) {                                   // nearest elevator: no blocking, no simulation
+      if (on) for (const id of [...graph.blocked]) graph.setBlocked(id, false);
+      $('sim-start').disabled = on;
+      $('evac-title').textContent = on ? 'Walk to the nearest elevator' : 'Walk to the nearest way out';
+      $('ways-hint').textContent = on ? 'Everyday access, not a fire route' : 'Ways out: click one to block it (fire, works…)';
+      $('ways-list').hidden = on;
+      $('card-exit-label').textContent = on ? 'Nearest elevator' : 'Nearest way out';
+      $('card-exit-route').textContent = on ? 'Route to nearest elevator' : 'Route to nearest exit';
+      $('hud-exit').firstChild.textContent = on ? 'Nearest elevator ' : 'Nearest exit ';
+    }
     if (on && !graph.openWaysOut().length) for (const id of graph.allWaysOut) if (graph.nodes.get(id).type === 'Exit') graph.setBlocked(id, false);
     for (const b of document.querySelectorAll('#ways-list button')) {
       b.setAttribute('aria-pressed', String(graph.blocked.has(b.dataset.id)));
@@ -459,6 +606,11 @@ async function start() {
   refreshEvac();
   $('btn-evac').addEventListener('click', () => {
     evacOn = !evacOn;
+    document.body.classList.toggle('evac', evacOn);
+    // campus: low walls, so that the colours of the floors can be seen; back to full height afterwards
+    const cut = $('btn-cutaway').getAttribute('aria-pressed') === 'true';
+    if (campus && mode === 'overview' && evacOn && !cut) { $('btn-cutaway').click(); evacCut = true; }
+    if (!evacOn) { if (evacCut && cut && mode === 'overview') $('btn-cutaway').click(); evacCut = false; }
     $('btn-evac').setAttribute('aria-pressed', String(evacOn));
     floors.setLook(evacOn ? 'evac' : floorLook);
     $('evac-legend').hidden = !evacOn;
@@ -472,7 +624,7 @@ async function start() {
   });
 
   // labels + About
-  const labels = createLabels(data, frame, document.body);
+  const labels = createLabels(data, frame, document.body, site);
   scene.add(labels.group);
   $('btn-labels').addEventListener('click', () => {
     const on = !labels.enabled;
@@ -486,7 +638,7 @@ async function start() {
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') about.hidden = true; });
 
   // the GIS layers in 3D: intro + "Network" toggle
-  const vectors = buildVectors(data, frame);
+  const vectors = buildVectors(data, frame, site);
   vectors.group.visible = false;
   vectors.setResolution(window.innerWidth, window.innerHeight);
   scene.add(vectors.group);
@@ -502,9 +654,9 @@ async function start() {
   fx.rise([...meshesOf(walls.group), ...meshesOf(tiers)]);
   fx.drop(meshesOf(furniture.group).filter((o) => o.isInstancedMesh));
   const intro = createIntro({
-    camera, overview, vectors, floors, plan, renderer, data, fx, scene, ground,
+    camera, overview, vectors, floors, plan, renderer, data, site, fx, scene, ground, stage, home: homeView,
     objects: { walls: walls.group, tiers, furniture: furniture.group, signs },
-    onDone: () => { $('btn-network').setAttribute('aria-pressed', 'false'); },
+    onDone: () => { $('btn-network').setAttribute('aria-pressed', 'false'); if (campus) { $('btn-plan').setAttribute('aria-pressed', 'false'); floors.setLook(evacOn ? 'evac' : floorLook); setFocusButton('campus'); } },
   });
   function replayIntro() {
     if (mode !== 'overview') return;
@@ -512,19 +664,36 @@ async function start() {
     if ($('btn-cutaway').getAttribute('aria-pressed') === 'true') $('btn-cutaway').click();
     intro.play();
   }
-  // "how it's built": the 30-second Blender film (loaded only when opened)
+  // Campus / Building A / Building B: flies the camera
+  const setFocusButton = (id) => { for (const b of document.querySelectorAll('#focus button')) b.setAttribute('aria-pressed', String(b.dataset.focus === id)); };
+  function focusOn(id, seconds) {
+    if (mode !== 'overview' || intro.playing) return;
+    const b = site.buildings.find((x) => x.id === id);
+    const view = b ? overview.fit(cornersOf(b.bounds), K.buildingDir, { inset: inset(true) }) : homeView();
+    setFocusButton(b ? id : 'campus');
+    overview.flyTo(view, seconds);
+  }
+  for (const b of document.querySelectorAll('#focus button')) b.addEventListener('click', () => focusOn(b.dataset.focus));
+
+  // "how it's built": the Blender film (loaded only when opened). If this copy of the site has no
+  // film file, the link plays the live 3D intro instead (see vite.config.js).
+  const FILM = campus ? { src: 'film/ecu-campus-film.mp4', poster: __CAMPUS_POSTER__ && 'film/ecu-campus-poster.jpg', here: __CAMPUS_FILM__ }
+    : { src: 'film/ecu-building-a-film.mp4', poster: 'film/poster.jpg', here: true };
+  if (campus) $('intro-replay').textContent = FILM.here ? '▶ how it\'s built (film)' : '▶ how it\'s built';
   const film = $('film');
   const video = $('film-video');
   function openFilm() {
+    if (!FILM.here) { if (mode === 'walk') exitWalk({ instant: true }); replayIntro(); return; }
     if (mode === 'walk') exitWalk();
     if (!video.src) {
-      video.poster = `${BASE}film/poster.jpg`;
-      video.src = `${BASE}film/ecu-building-a-film.mp4`;
+      if (FILM.poster) video.poster = `${BASE}${FILM.poster}`;
+      video.src = `${BASE}${FILM.src}`;
     }
     film.hidden = false;
     video.currentTime = 0;
     video.play().catch(() => {});       // autoplay may be refused: the controls are there
   }
+  video.addEventListener('error', () => { $('film-missing').hidden = false; video.hidden = true; });
   function closeFilm() { video.pause(); film.hidden = true; }
   $('intro-replay').addEventListener('click', openFilm);
   $('film-close').addEventListener('click', closeFilm);
@@ -556,10 +725,10 @@ async function start() {
     if (markers.group.visible) {
       pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
-      const hitM = raycaster.intersectObjects(markers.list)[0];
+      const hitM = raycaster.intersectObjects(markers.list.filter((x) => x.visible))[0];
       if (hitM) {
         const id = hitM.object.userData.wayOut;
-        if (!(graph.stepFree && graph.nodes.get(id).type !== 'Exit')) setBlocked(id, !graph.blocked.has(id));
+        if (!site.elevators.includes(id) && !(graph.stepFree && graph.nodes.get(id).type !== 'Exit')) setBlocked(id, !graph.blocked.has(id));
         return;
       }
     }
@@ -574,14 +743,16 @@ async function start() {
   });
   renderer.domElement.addEventListener('pointerleave', () => { floors.setHover(null); ui.tooltip(null); });
 
-  let hudSpace = null;
   walk.on('step', ([x, y]) => {
     const s = data.spaces.find((sp) => inPolygon([x, y], sp));
-    const name = s ? s.name : 'Outside';
+    const exit = campus && exitDoors.find((d) => Math.hypot(d.pos[0] - x, d.pos[1] - y) < 1.3);
+    const name = exit ? `${wayOutLabel(data, exit.name)}: way out`
+      : !s ? 'Outside' : !campus ? s.name
+        : site.isLink(s) ? `${s.name} · link A–B` : `${s.name.replace(/ B$/, '')} · ${site.buildingName(s.building)}`;
     if (name !== hudSpace) {
       hudSpace = name;
       $('hud-space').textContent = name;
-      ceiling.group.visible = name === ceiling.hallName;
+      ceiling.setInside(s?.name);
     }
   });
 
@@ -596,28 +767,30 @@ async function start() {
   // --- loop ---------------------------------------------------------------------
   // Adaptive resolution: start at min(devicePixelRatio, 2); if the frame rate stays low, step the
   // pixel ratio down (never below 1) so weak integrated GPUs on high-DPI screens stay smooth.
-  const maxPR = Math.min(window.devicePixelRatio, CONFIG.pixelRatioMax);
+  const maxPR = Math.min(window.devicePixelRatio, campus ? K.pixelRatioMax : CONFIG.pixelRatioMax);
   let pr = maxPR; let frames = 0; let acc = 0; let good = 0;
   function adapt(dt) {
     frames++; acc += dt;
     if (acc < 1) return;
     const fps = frames / acc; frames = 0; acc = 0;
     good = fps > CONFIG.adaptive.upFps ? good + 1 : 0;
-    if (fps < CONFIG.adaptive.minFps && pr > 1) pr = Math.max(1, pr - 0.25);
+    if (fps < CONFIG.adaptive.minFps && pr > 1) pr = fps < 25 ? 1 : Math.max(1, pr - 0.25);
     else if (good >= 5 && pr < maxPR) { pr = Math.min(maxPR, pr + 0.25); good = 0; }   // go back up slowly
     else return;
     renderer.setPixelRatio(pr);
     renderer.setSize(window.innerWidth, window.innerHeight);
   }
-  const clock = new THREE.Clock();
+  let lastT = performance.now();
   const viewDir = new THREE.Vector3();
   let rerouteT = 0;
   renderer.setAnimationLoop(() => {
-    const raw = clock.getDelta();
+    const now = performance.now();
+    const raw = (now - lastT) / 1000;
+    lastT = now;
     const dt = Math.min(raw, 0.1);
     if (CONFIG.adaptive.enabled && !document.hidden) adapt(raw);
     intro.update(dt);
-    if (mode === 'overview' && !intro.playing) overview.controls.update();
+    if (mode === 'overview' && !intro.playing) overview.update(dt);
     fly.update(dt);
     walk.update(dt);
     if (mode === 'walk') {
@@ -647,7 +820,7 @@ async function start() {
     enterWalk, exitWalk, entryFor, avatar, spawn, card, graph, routeView, routeToExit, takeMeTo, clearRoute, search, minimap,
     // for the Blender film: furniture/signs/murals as a GLB (code-split, loaded only when asked)
     exportFurnitureGLB: async () => (await import('./tools/export-glb.js')).exportFurnitureGLB(window.__app),
-    openFilm, closeFilm,
+    pointIn: inPolygon, openFilm, closeFilm, site, stage, focusOn, routeBetween, setStart, homeView, ceiling,
     get evacRows() { return evacRows; }, setBlocked, setStepFree, sim, markers, labels, intro, vectors, get pixelRatio() { return pr; }, get mode() { return mode; }, ready: true,
   };
   ui.hideLoading();
@@ -669,6 +842,58 @@ async function start() {
     if (document.fullscreenElement) document.exitFullscreen?.(); else goFull();
   });
   if (!document.documentElement.requestFullscreen) $('btn-full').hidden = true;   // e.g. iPhone Safari
+}
+
+// Campus: the floors, walls and railings of the links are separate meshes, so that the intro can lift
+// them into place after the buildings. Both halves are used through one object.
+function buildCampusParts(data, site, frame, renderer, stage) {
+  const part = (keep) => ({
+    ...data,
+    spaces: data.spaces.filter(keep), walls: data.walls.filter(keep), glass: data.glass.filter(keep),
+  });
+  const main = part((x) => !site.isLink(x));
+  const link = part((x) => site.isLink(x));
+  const f = [buildFloors(main, frame, renderer, { slab: false }), buildFloors(link, frame, renderer, { slab: false })];
+  const w = [buildWalls(main, frame), buildWalls(link, frame)];
+  stage.links.add(f[1].group, w[1].group);
+  return {
+    floors: {
+      group: f[0].group, linkGroup: f[1].group,
+      get look() { return f[0].look; },
+      setLook(l) { for (const x of f) x.setLook(l); stage.setMedallion(l === 'realistic'); },
+      setEvacColors(c) { for (const x of f) x.setEvacColors(c); },
+      setHover(s) { f[0].setHover(s); },
+    },
+    walls: {
+      group: w[0].group, linkGroup: w[1].group, meshes: w[0].meshes,
+      setCutaway(on) { for (const x of w) x.setCutaway(on); },
+      update(dt) { return w.map((x) => x.update(dt)).some(Boolean); },
+    },
+  };
+}
+
+// index.html is written for the campus; these are the texts of Building A alone
+function applyBuildingAText() {
+  document.title = 'ECU Building A · 1st Floor — 3D';
+  document.querySelector('meta[name="description"]').content = 'Walkable 3D model of ECU Building A, 1st floor, generated from indoor vector data.';
+  for (const el of document.querySelectorAll('[data-a]')) el.textContent = el.dataset.a;
+  for (const [attr, key] of [['placeholder', 'aPlaceholder'], ['title', 'aTitle'], ['aria-label', 'aLabel']]) {
+    for (const el of document.querySelectorAll('*')) if (el.dataset[key]) el.setAttribute(attr, el.dataset[key]);
+  }
+}
+
+// numbers in the texts come from the data: <span data-n="polygons">
+function fillCounts(data, site) {
+  const c = data.checks;
+  const values = {
+    ...site.counts, evacMean: c.evacMean?.toFixed(1), elevatorMean: c.evacStepFreeMean?.toFixed(1),
+    longest: c.evac?.[0] && `${c.evac[0].space} → ${wayOutLabel(data, c.evac[0].way_out)}, ${c.evac[0].walk_m.toFixed(1)} m`,
+    linkNames: site.links.map((l) => l.name).join(', '),
+  };
+  for (const el of document.querySelectorAll('[data-n]')) {
+    const v = values[el.dataset.n];
+    if (v !== undefined) el.textContent = typeof v === 'number' ? v.toLocaleString('en') : v;
+  }
 }
 
 start().catch((err) => {

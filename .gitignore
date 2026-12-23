@@ -17,3 +17,7 @@ video/*.blend1
 video/*.log
 video/frames30/
 video/stills30/
+video/frames_campus
+video/frames_campus/
+video/stills_campus/
+video/cards_campus/

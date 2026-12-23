@@ -75,3 +75,30 @@ DOOR_LEAF_ANGLE = 80          # degrees: how far door leaves stand open (into th
 LANTERN_SPACING = 6.0         # red lanterns along the main corridor
 LANTERN_Z = 2.4               # bottom of a hanging lantern
 MURAL_W, MURAL_H, MURAL_Z = 6.0, 1.7, 0.8   # ink-wash mural on the lecture hall's corridor wall
+
+# =============================================================================
+# Campus (Building A + Building B + links). Everything below is ESTIMATED: no plaque shows how
+# the two buildings stand to each other, nor the links between them.
+# =============================================================================
+LINK_GAP_M = 10.0             # clear distance between A's northern and B's southern facade (B104)
+HALL_ROW_RMAX_B = 13.5        # Lecture Hall B1 is about 2 m deeper than A1: one more seat row
+
+# --- Links between the buildings (campus.py) ------------------------------------
+ROTUNDA_R = 6.0               # round meeting point halfway between the central corridors
+BRIDGE_W = 2.2                # straight bridges between the rotunda and the central corridors
+BRIDGE_OPENING = 1.8          # opening at both ends of the central bridges
+WEST_OPENING = 1.8            # opening of the west link in A's northern facade
+WEST_LINK_INSET = 0.2         # the west link meets A's West Corridor this far inside its east wall
+EAST_LINK_W, EAST_OPENING = 2.6, 2.2
+EAST_LINK_A_X = 63.6          # where the east link meets the north wall of A's North-East Lobby (m)
+BALUSTRADE_H = 1.05           # glass balustrade + handrail on the open bridges and the rotunda
+BALUSTRADE_CURB = 0.10
+HANDRAIL_T = 0.06
+POST_SPACING = 1.5
+LINK_LANTERN_SPACING = 4.0
+
+# --- Decorative surroundings under the links (no surveyed content) --------------
+GROUND_LEVEL = -4.2           # assumed ground level: the modelled floor is the 1st floor
+DECK_T = 0.30                 # assumed thickness of the link decks
+COLUMN_R = 0.22
+PLAZA_MEDALLION_R = 7.5       # round paving under the rotunda

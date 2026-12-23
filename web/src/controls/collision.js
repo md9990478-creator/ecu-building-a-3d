@@ -24,7 +24,9 @@ export function footprintCorners(it, t) {
     .map(([x, y]) => [it.pos[0] + x * c - y * s, it.pos[1] + x * s + y * c]);
 }
 
-export function buildCollider(scene, radius) {
+// barriers: extra line segments [[x, y], [x, y]] nobody can cross (the campus closes the exits: the
+// ground outside is one floor below)
+export function buildCollider(scene, radius, barriers = []) {
   const segs = [];               // flat: ax, ay, bx, by
   const addRing = (ring) => {
     for (let i = 0; i < ring.length; i++) {
@@ -33,6 +35,7 @@ export function buildCollider(scene, radius) {
       segs.push(a[0], a[1], b[0], b[1]);
     }
   };
+  for (const [a, b] of barriers) segs.push(a[0], a[1], b[0], b[1]);
   for (const w of scene.walls) {
     if (w.base > 1.0) continue;                 // lintels are above head height... of the collision circle
     addRing(w.outer);

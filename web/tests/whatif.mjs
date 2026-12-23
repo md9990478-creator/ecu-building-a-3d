@@ -1,22 +1,24 @@
 // "What if a way out is blocked?" + evacuation simulation + windows/doors/intro smoke checks.
-// Usage: node tests/whatif.mjs [url] [outDir]
+// Building A alone (?building=a). Usage: node tests/whatif.mjs [url] [outDir]
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
-const url = process.argv[2] || 'http://127.0.0.1:5199/';
+const url = process.argv[2] || 'http://127.0.0.1:5199/?building=a';
 const out = process.argv[3] || 'screenshots';
 mkdirSync(out, { recursive: true });
 const results = {};
 let failed = false;
 const check = (name, ok, info = {}) => { results[name] = { ok, ...info }; if (!ok) failed = true; };
 
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+// GPU=1 uses the real graphics card (much faster than the software renderer)
+const browser = await chromium.launch({ args: process.env.GPU ? ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 880 } });
+page.setDefaultTimeout(120000);
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(url);
-await page.waitForFunction(() => window.__app?.ready, null, { timeout: 60000 });
+await page.waitForFunction(() => window.__app?.ready, null, { timeout: 120000 });
 
 // 1. blocking Stairwell (W): A104 must switch to another way out and walk farther
 const b = await page.evaluate(() => {

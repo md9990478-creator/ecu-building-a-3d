@@ -1,22 +1,24 @@
 // Phase 4 checks: the browser's Dijkstra reproduces the notebook (scene.checks.evac), routes,
-// search, evacuation view and minimap. Usage: node tests/wayfinding.mjs [url] [outDir]
+// search, evacuation view and minimap. Building A alone (?building=a). Usage: node tests/wayfinding.mjs [url] [outDir]
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
-const url = process.argv[2] || 'http://127.0.0.1:5199/';
+const url = process.argv[2] || 'http://127.0.0.1:5199/?building=a';
 const out = process.argv[3] || 'screenshots';
 mkdirSync(out, { recursive: true });
 const results = {};
 let failed = false;
 const check = (name, ok, info = {}) => { results[name] = { ok, ...info }; if (!ok) failed = true; };
 
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+// GPU=1 uses the real graphics card (much faster than the software renderer)
+const browser = await chromium.launch({ args: process.env.GPU ? ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 880 } });
+page.setDefaultTimeout(120000);
 const errors = [];
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(url);
-await page.waitForFunction(() => window.__app?.ready, null, { timeout: 60000 });
+await page.waitForFunction(() => window.__app?.ready, null, { timeout: 120000 });
 
 // ---- 1. evac table: browser Dijkstra vs the notebook ---------------------------------------
 const evac = await page.evaluate(() => {
@@ -109,7 +111,7 @@ const w = await page.evaluate(async () => {
 await page.waitForFunction(() => {
   const a = window.__app; const s = a.routeView.route.points[0];
   return Math.hypot(s[0] - a.walk.pos[0], s[1] - a.walk.pos[1]) < 0.3;
-}, null, { timeout: 30000 }).catch(() => {});
+}, null, { timeout: 120000 }).catch(() => {});
 const w2 = await page.evaluate(() => ({ start: window.__app.routeView.route.points[0], player: [...window.__app.walk.pos] }));
 check('walk: E routes from the player to the nearest way out',
   Math.hypot(w.start[0] - w.player[0], w.start[1] - w.player[1]) < 1e-6 && ['SE-EXT', 'SE-W', 'EXIT-S1'].includes(w.target), w);

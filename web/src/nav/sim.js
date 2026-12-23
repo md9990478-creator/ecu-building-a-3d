@@ -10,7 +10,7 @@ function rng(seed) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-export function createSim(scene, frame, graph, floorAt) {
+export function createSim(scene, frame, graph, floorAt, site) {
   const S = CONFIG.sim;
   const group = new THREE.Group();
   group.name = 'sim';
@@ -37,7 +37,7 @@ export function createSim(scene, frame, graph, floorAt) {
     const out = [];
     for (const s of scene.spaces) {
       const doors = graph.doorsOf(s.name).filter((id) => dist.has(id));
-      if (!doors.length || s.kind === 'courtyard') continue;
+      if (!doors.length || s.kind === 'courtyard' || site.isCirculation(s)) continue;
       const list = seats.get(s.name) || [];
       let starts;
       if (list.length) {

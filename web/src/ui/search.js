@@ -1,13 +1,17 @@
 // "Take me to ..." search: fuzzy match on room names and numbers ("a109", "hall", "wc").
 const SYNONYMS = {
   wc: ['w.c', 'toilet', 'restroom', 'bathroom', 'washroom'],
-  'lecture hall': ['hall', 'auditorium', 'a1'],
+  'lecture hall': ['hall', 'auditorium'],
   elevator: ['lift'],
   stairwell: ['stairs', 'stair', 'staircase'],
   'meeting room': ['meeting', 'conference'],
   'data room': ['server', 'data'],
   electrical: ['electric', 'power'],
   courtyard: ['garden', 'yard'],
+  office: ['doctor', 'dr', 'professor', 'staff'],
+  rotunda: ['circle', 'round', 'middle', 'centre', 'center'],
+  bridge: ['link', 'connection', 'walkway'],
+  link: ['bridge', 'connection', 'walkway'],
 };
 
 const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -36,7 +40,7 @@ export function scoreSpace(space, query) {
     else if (list.some((w) => compact(w).startsWith(q))) best = Math.max(best, 55);
   }
   if (!best && q.length >= 2 && subsequence(q, name)) best = 30;
-  if (best && space.category === 'Service' && /corridor|lobby|passage/i.test(space.name)) best -= 15;
+  if (best && space.building !== 'link' && space.category === 'Service' && /corridor|lobby|passage/i.test(space.name)) best -= 15;
   return best;
 }
 
@@ -49,9 +53,11 @@ export function searchSpaces(spaces, query, limit = 6) {
     .map((r) => r.s);
 }
 
-export function createSearch(spaces, onPick) {
-  const input = document.getElementById('search-input');
-  const list = document.getElementById('search-results');
+// tagOf(space): short text shown next to the name (the building, on the campus); limit: rows shown.
+// extra: entries that are not spaces, e.g. { name: 'Main entrance' }
+export function createSearch(spaces, onPick, { inputId = 'search-input', listId = 'search-results', tagOf = null, limit = 6, extra = [] } = {}) {
+  const input = document.getElementById(inputId);
+  const list = document.getElementById(listId);
   let results = [];
   let active = 0;
   const render = () => {
@@ -59,6 +65,12 @@ export function createSearch(spaces, onPick) {
     results.forEach((s, i) => {
       const li = document.createElement('li');
       li.textContent = s.name;
+      const tag = tagOf?.(s);
+      if (tag) {
+        const b = document.createElement('span');
+        b.className = 'tag'; b.textContent = tag;
+        li.appendChild(b);
+      }
       li.setAttribute('role', 'option');
       li.setAttribute('aria-selected', String(i === active));
       li.addEventListener('mousedown', (e) => { e.preventDefault(); pick(i); });
@@ -75,7 +87,7 @@ export function createSearch(spaces, onPick) {
     input.blur();
     onPick(s);
   };
-  input.addEventListener('input', () => { results = searchSpaces(spaces, input.value); active = 0; render(); });
+  input.addEventListener('input', () => { results = searchSpaces([...extra, ...spaces], input.value, limit); active = 0; render(); });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown') { active = Math.min(results.length - 1, active + 1); render(); e.preventDefault(); }
     if (e.key === 'ArrowUp') { active = Math.max(0, active - 1); render(); e.preventDefault(); }
@@ -83,6 +95,9 @@ export function createSearch(spaces, onPick) {
     if (e.key === 'Escape') { results = []; render(); input.blur(); }
     e.stopPropagation();          // typing here never moves the player
   });
-  input.addEventListener('blur', () => setTimeout(() => { results = []; render(); }, 100));
+  input.addEventListener('blur', () => setTimeout(() => {
+    if (document.activeElement === input) return;      // back in the field already: keep what is being typed
+    results = []; render();
+  }, 100));
   return { focus: () => input.focus(), input };
 }

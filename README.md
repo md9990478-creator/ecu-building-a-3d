@@ -1,8 +1,51 @@
-# ECU Building A · 1st Floor: a walkable 3D indoor map
+# ECU Campus · Buildings A and B, 1st Floor: a walkable 3D indoor map
 
-**▶ Live: [md9990478-creator.github.io/ecu-building-a-3d](https://md9990478-creator.github.io/ecu-building-a-3d/)** (works on a phone, too)
+**▶ Live: [md9990478-creator.github.io/ecu-building-a-3d](https://md9990478-creator.github.io/ecu-building-a-3d/)** (works on a phone, too) · add `?building=a` for Building A alone
 
 <img src="docs/qr.png" alt="QR code to the live site" width="140" align="right" />
+
+Two buildings and the three links between them, **generated from indoor vector data, not modelled by hand.**
+Building B went through the same steps as Building A: photo of the wall plaque, perspective correction, digitizing,
+topology checks, 3D. Then you can ask for the way from any room in one building to any room in the other.
+
+![The campus: Building A in front, Building B behind, and the rotunda between them](docs/campus/shots/overview.png)
+
+## The campus
+
+| | |
+|---|---|
+| ![Route from Room A109 to Room B111 over the rotunda](docs/campus/shots/route-rotunda.png) | ![Walking onto the rotunda](docs/campus/shots/rotunda.png) |
+| ![Evacuation simulation with two ways out blocked](docs/campus/shots/evacuation-simulation.png) | ![Intro: the links rise after the buildings](docs/campus/shots/intro-4-links.png) |
+
+- **From → To.** Choose a start and a destination in either building (`b105`, `a1`, `rasha`, `rotunda`), swap them, or click an example route. The panel gives the distance and the walking time, and says which link the route crosses. The start is Building A's main entrance until you choose another.
+- **Campus / Building A / Building B** flies the camera.
+- **Walk** from one building to the other through the West Link, the Rotunda or the East Link. Walking stops at Building A's exit doors, because the ground outside is one floor lower.
+- **Evacuation view** covers both buildings, with the 12 ways out grouped by building. Block any of them, then run the simulation (425 people at 35 % seat occupancy).
+- **♿ Step-free** means the *nearest elevator* here, because the 1st floor is above the ground floor. It is everyday access, **not a fire route**.
+- **Intro** (21 s, skippable): two plaques, the GIS layers, both buildings, then the links.
+
+| Data check | Campus |
+|---|---|
+| Layers | 78 polygons · 92 lines · 167 points |
+| Network | 174 nodes, 175 edges, one connected graph, 484.9 m |
+| Average walk from a room to the nearest way out | **9.8 m** (Building A 9.2 m, Building B 10.3 m) |
+| Longest | **Room B101 → Stairwell (NE) B, 22.2 m** |
+| Average walk to the nearest elevator | 18.4 m |
+
+Building A's walks can be shorter than in the A-only model below, because the stairs beside the West Link are close to it.
+
+**From the plaques:** rooms, corridors, doors and stairs of both buildings, and the start of the West Link.
+**Estimated:** the scale of both plans, the position of Building B (a 10 m gap to A), the three links (placed from a
+student's description), all heights, the interiors and the windows. **Decoration only:** the plaza, columns, bases, trees, the
+light ring of the rotunda and the steps at Building A's exits. The ground floor was not surveyed, so no rooms are drawn there.
+
+The campus data is `web/public/campus.json`, written by `pipeline/export_scene.py` (composition in `pipeline/campus.py`).
+
+---
+
+# Building A alone (`?building=a`)
+
+The first version. It is still available, with its own data file (`web/public/scene.json`), and the rest of this page describes it.
 
 **The building is generated from indoor vector data, not modelled by hand.**
 Start from a photo of a wall plaque. Rectify it, digitize it into GIS layers and check their topology. A pipeline then turns
@@ -93,7 +136,7 @@ Requirements: Python 3.11+ and Node 20+. Every push to `main` rebuilds the site 
 (`.github/workflows/pages.yml`).
 
 ```bash
-# 1. Python export (writes web/public/scene.json and plan.jpg)
+# 1. Python export (writes web/public/scene.json, campus.json and the plan images)
 python -m venv .venv
 .venv/Scripts/pip install "shapely>=2" geopandas networkx numpy pytest pillow   # Windows; use .venv/bin on macOS/Linux
 .venv/Scripts/python pipeline/export_scene.py
@@ -111,19 +154,22 @@ Every tuning value lives in one place. Wall heights, door widths, furniture spac
 ## Tests
 
 ```bash
-.venv/Scripts/python -m pytest pipeline/tests        # 23 tests: regression numbers, door gaps, walls vs network, furniture
+.venv/Scripts/python -m pytest pipeline/tests        # regression numbers, door gaps, walls vs network, furniture
 cd web
 npx playwright install chromium
-node tests/smoke.mjs        # no console errors, draw calls, screenshots
+node tests/campus.mjs       # Buildings A and B: routes, links, elevators, blocking, simulation, walking across, phone
+node tests/smoke.mjs        # Building A alone from here on: no console errors, draw calls, screenshots
 node tests/walk.mjs         # walking into walls (keyboard + 400 fuzzed walks), hall tiers, 400 px phone
 node tests/wayfinding.mjs   # browser Dijkstra == notebook §11, routes, search, evacuation view, minimap
 node tests/whatif.mjs       # blocked ways out, simulation, step-free == Python, third-person camera, intro, decor
 node tests/perf.mjs         # frame rate on this machine's GPU
 ```
 
-Results at the time of writing:
+Set `GPU=1` to run them on the graphics card instead of the software renderer. `campus.mjs` has 18 checks. Campus frame rate on an Intel UHD integrated GPU at 1600×900: 44–64 fps in the overview, 58 fps or more in the cutaway view and 80–108 fps in walk mode, measured while a Blender render used the same GPU.
 
-- **pytest:** 23 passed.
+Results for Building A alone:
+
+- **pytest:** 44 passed (both buildings).
 - **Walk tests:** 96,000 fuzzed steps produced 0 wall crossings.
 - **Wayfinding:** all 23 evacuation rows match the notebook to 0.1 m.
 - **Frame rate:** 85–125 fps on an Intel UHD integrated GPU at 1600×900 with a pixel ratio of 1, and 60–100 fps on a high-DPI screen (the pixel ratio adapts). Draw calls stay at 25–85.
@@ -160,9 +206,9 @@ building-a-3d/
 ├── source/            copy of the assignment (notebook, CSV, map). Never modified.
 ├── pipeline/          building_data · geometry · walls · furniture · export_scene · config · tests/
 ├── web/
-│   ├── public/        scene.json, plan.jpg
-│   ├── src/           main.js, config.js
-│   │   ├── build/     floors, walls, tiers, signs, labels, ceiling, plan
+│   ├── public/        campus.json (A + B + links), scene.json (A), plan.jpg, plan_b.jpg
+│   ├── src/           main.js, config.js, site.js (campus or Building A)
+│   │   ├── build/     floors, walls, tiers, signs, labels, ceiling, plan, surroundings (campus)
 │   │   ├── furniture/ catalog.js (procedural furniture, the one place to swap in glTF models)
 │   │   ├── controls/  overview, walk, collision, touch, fly
 │   │   ├── nav/       graph.js (Dijkstra), route.js (animated route)
@@ -184,7 +230,11 @@ building-a-3d/
 *Student project: not an official university website.*
 
 
-**Mohamed Soliman Dawood**, Data Science, ECU.
+**3D project:** Mohamed Soliman Dawood, Data Science, ECU.
+
+**Floor plans:** wall plaques of the Faculty of Humanities Surveying Project, by the Alpha Geo Team (Building A) and the
+Mapping Legends Team (Building B).
+
 This project builds on Assignment 1, *Vector Spatial Indoor Mapping* (Python · GeoPandas · Shapely · NetworkX).
-The source plan is the "1st Floor Building A" wall plaque. The 3D is built with [three.js](https://threejs.org).
+The 3D is built with [three.js](https://threejs.org).
 The seal emblem, the ink-wash mural and the lanterns are original artwork made for this project.

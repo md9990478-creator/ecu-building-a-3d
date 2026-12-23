@@ -18,6 +18,7 @@ export const CONFIG = {
     wc: 'tiles',
     courtyard: 'grass',
     stair: 'concrete', external_stair: 'concrete',
+    office: 'wood', link: 'stone', rotunda: 'stone',
     elevator: 'vinyl', electrical: 'vinyl', data: 'vinyl',
   },
   floorThickness: 0.05,
@@ -119,6 +120,7 @@ CONFIG.route = {
   chevronSpacing: 0.7,     // m between chevrons
   flowSpeed: 1.2,          // m/s the chevrons flow toward the destination
   colors: { exit: '#16b45a', to: '#2f7bf6' },
+  pinStart: '#1f2328',     // map pin at the start (campus overview)
   startNode: 'EXIT-S1',    // "Take me to ..." starts at the main entrance in overview
 };
 // Evacuation view: the notebook's §11 blue colormap (near -> far)
@@ -140,6 +142,37 @@ CONFIG.sim = {
 
 // Cinematic intro
 CONFIG.intro = { duskBackground: '#17181d', duskGround: '#2a2b30' };
+
+// The campus (Buildings A and B, campus.json). Everything here is look only: the ground, the plaza,
+// the bases under the buildings, the trees and the outside steps are decoration, not survey data.
+CONFIG.campus = {
+  // which part of each plaque photo is shown, [minX, minY, maxX, maxY] in meters (they overlap)
+  planParts: {
+    A: [[-99, -99, 61, 35.5], [61, -99, 99, 38.4]],
+    B: [[-99, 35.5, 61, 99], [61, 38.4, 99, 99]],
+  },
+  linkColor: '#ffe2a3',
+  buildingDir: [0.16, 1.0, 0.72],  // ... and one building
+  routeDir: [0.3, 1.15, 0.8],  // camera direction when it frames a route
+  // ready-made routes under the search fields
+  examples: [['Room A104', 'Room B108'], ['Room A109', 'Room B111'], ['Meeting Room (N)', 'Office (Dr. Essam)']],
+  maxDistance: 270,
+  pixelRatioMax: 1.5,          // sharp enough on high-DPI screens; adapts down to 1 (see main.js)
+  spawnInset: 4.2,             // "Walk" starts this far inside the main entrance
+  fitMargin: 0.95,             // share of the screen a framed building may fill
+  near: 0.5, far: 1400,        // overview camera (walk mode uses 0.1)
+  flySeconds: 1.6,
+  buildingLabelDistance: 85,   // building names show from this far away
+  shadowMapSize: 2048,
+  sky: { top: '#5f9bd6', middle: '#b9d8ee', bottom: '#e3ecee', dusk: '#17181d', duskLow: '#3a2a2c', radius: 900 },
+  ground: '#a9bf8c', apron: '#c9ccd2', groundRadius: 420,
+  base: { wall: '#d9ccb4', joint: '#b9aa8e', plinth: '#8d8271', band: '#a8192e', panel: 3.0 },
+  deck: '#cfc6b6', column: '#efe6d4', gold: '#d9a92b', glow: '#ffd98a',
+  paving: '#dccfb6',
+  treesOutside: 90, treesPlaza: 14,
+  halo: { radius: 6.12, height: 3.75, posts: 8 },     // light ring over the rotunda (decoration)
+  steps: { rise: 0.175, going: 0.3, width: 3.2, landing: 1.8 },   // outside steps at A's exits (assumed)
+};
 
 // The student you walk with (third person)
 CONFIG.avatar = {

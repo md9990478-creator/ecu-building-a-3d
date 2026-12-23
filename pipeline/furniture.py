@@ -144,22 +144,25 @@ def annulus(c, r0, r1):
 def short_name(name):
     if name.startswith("Room "):
         return name[5:]
-    table = {"Lecture Hall A1": "Lecture Hall A1", "Data Room 1": "Data Room 1",
-             "Electrical Control": "Electrical"}
-    if name in table:
-        return table[name]
+    if name.startswith("Electrical Control"):
+        return "Electrical"
+    if name.startswith("Office ("):
+        return name[len("Office ("):-1]
     if name.startswith("W.C"):
         return "WC"
     if name.startswith("Meeting Room"):
         return "Meeting " + name[-2]
     if name.startswith("Elevator"):
         return "Elevator"
+    if name.endswith(" B"):                    # duplicate names carry a " B" marker on the campus
+        return name[:-2]
     return name
 
 
 class Layout:
-    def __init__(self, layers, walls):
+    def __init__(self, layers, walls, extra_paths=()):
         self.L = layers
+        self.plan = layers.plan
         self.W = walls
         self.P = layers.polygons.set_index("name").geometry
         self.items, self.tiers, self.pits = [], [], []
@@ -168,13 +171,20 @@ class Layout:
         self.clear_all = unary_union(list(self.clear.values()))
         self.gaps = unary_union(list(walls.gap_boxes.values()))
         self.window_boxes = unary_union([w["box"] for w in walls.windows]) if walls.windows else Polygon()
-        self.net_buf = unary_union(list(layers.lines.geometry)).buffer(C.CORRIDOR_PATH)
+        self.net_buf = unary_union([*layers.lines.geometry, *extra_paths]).buffer(C.CORRIDOR_PATH)
         self.blockers = {}          # space -> list of footprints of placed floor items
 
     # --- geometry of doors ---------------------------------------------------
     def clear_zone(self, d):
         w = d["width"] / 2 + C.DOOR_CLEAR_EXTRA
-        g = box(-w, -C.DOOR_CLEAR_DEPTH, w, C.DOOR_CLEAR_DEPTH)
+        y0 = -C.DOOR_CLEAR_DEPTH
+        if d["name"] in self.W.open_doors:         # open stair: the flights start at the entry, keep the corridor side
+            n = perp(unit(d["dir"]))
+            inside = self.P[d["connects_to"]].contains(Point(np.array(d["pos"]) + n * 0.2))
+            y0 = 0.0
+            if inside:
+                d = {**d, "dir": [-d["dir"][0], -d["dir"][1]]}
+        g = box(-w, y0, w, C.DOOR_CLEAR_DEPTH)
         g = affinity.rotate(g, math.atan2(d["dir"][1], d["dir"][0]), origin=(0, 0), use_radians=True)
         return affinity.translate(g, *d["pos"])
 
@@ -192,6 +202,8 @@ class Layout:
         sample = np.asarray(p) + along * off
         for t in np.arange(0.0, 0.8, 0.005):
             if not self.W.solid.contains(Point(sample + nout * t)):
+                if t == 0.0 and self.W.glass_lines.distance(Point(sample)) < 0.01:
+                    return C.MULLION_SIZE / 2                # a door in a glazed wall
                 return t
         return C.WALL_FACE
 
@@ -293,19 +305,24 @@ class Layout:
         # whiteboard on the short wall farthest from the door(s)
         sg = max((1, -1), key=lambda s: min(np.linalg.norm(ctr + s * u * L / 2 - p) for p in dpos))
         f = sg * u                         # toward the board
-        g = -f                             # into the room
-        B = wall_point(poly, ctr, f)
-        if np.dot(v, np.mean(dpos, axis=0) - B) > 0:
-            v = -v                         # +v = side away from the doors
-        at = lambda s, t: B + g * s + v * t
+        v0, L0, W0 = v, L, W
+        # first choice above; the others only matter where windows or doors leave no room for a board
+        for f, v, L, W in ((f, v0, L0, W0), (-f, v0, L0, W0), (v0, u, W0, L0), (-v0, u, W0, L0)):
+            g = -f                             # into the room
+            B = wall_point(poly, ctr, f)
+            if np.dot(v, np.mean(dpos, axis=0) - B) > 0:
+                v = -v                         # +v = side away from the doors
+            at = lambda s, t, B=B, g=g, v=v: B + g * s + v * t
 
-        bw0 = float(min(3.6, max(1.2, W - 1.6)))
-        done = False
-        for bw in (bw0, bw0 - 0.6, bw0 - 1.2, 1.2):
-            for t in (0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9):
-                if not done and bw >= 1.2:
-                    done = bool(self.try_add({"type": "whiteboard", "space": space, "pos": at(C.WALL_FACE + 0.02, t),
-                                              "rot": rot_of(g), "z": 0.9, "size": [bw, 0.04, 1.2]}))
+            bw0 = float(min(3.6, max(1.2, W - 1.6)))
+            done = False
+            for bw in (bw0, bw0 - 0.6, bw0 - 1.2, 1.2):
+                for t in (0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9):
+                    if not done and bw >= 1.2:
+                        done = bool(self.try_add({"type": "whiteboard", "space": space, "pos": at(C.WALL_FACE + 0.02, t),
+                                                  "rot": rot_of(g), "z": 0.9, "size": [bw, 0.04, 1.2]}))
+            if done:
+                break
         # teacher desk + chair beside the board's clear zone, on the side away from the doors
         t_desk = max(0.0, W / 2 - C.FREE_INSET - 0.75)
         for t in (t_desk, -t_desk, 0.0):
@@ -337,6 +354,35 @@ class Layout:
                 self.try_add({"type": "desk_chair", "space": space, "pos": at(s, t), "rot": rot_of(f)})
             s += C.DESK_ROW_PITCH
             rows += 1
+
+    def office(self, space):
+        """Private office: desk at the end away from the door, visitor chairs, cabinets, a small meeting table."""
+        poly = self.P[space]
+        ctr, u, v, L, W = mrr_axes(poly)
+        dpos = [np.array(d["pos"]) for d in self.doors_of(space)]
+        sg = max((1, -1), key=lambda s: min(np.linalg.norm(ctr + s * u * L / 2 - p) for p in dpos))
+        g = -sg * u                                             # from the desk into the room
+        B = wall_point(poly, ctr, -g)
+        at = lambda s, t: B + g * s + v * t
+        for t in (-1.0, 0.0, 1.0):                              # cabinets behind the desk
+            self.try_add({"type": "cabinet", "space": space, "pos": at(C.WALL_FACE + 0.225, t * 0.82), "rot": rot_of(g)})
+        self.try_add({"type": "teacher_desk", "space": space, "pos": at(2.6, 0), "rot": rot_of(g), "size": [2.0, 0.85, 0.76]})
+        self.try_add({"type": "teacher_chair", "space": space, "pos": at(1.7, 0), "rot": rot_of(g)})
+        for t in (-0.55, 0.55):
+            self.try_add({"type": "office_chair", "space": space, "pos": at(3.65, t), "rot": rot_of(-g)})
+        # meeting table in the rest of the room
+        Lt = float(np.clip(L - 9.5, 1.6, 3.2))
+        mid = 4.6 + (L - 4.6 - 1.8) / 2
+        table = {"type": "meeting_table", "space": space, "pos": at(mid, 0), "rot": rot_of(u), "size": [1.1, Lt, 0.75]}
+        if self.try_add(table):
+            k = int((Lt - 0.6) // 0.75) + 1
+            for side in (1, -1):
+                for i in range(k):
+                    a = -(k - 1) * 0.75 / 2 + i * 0.75
+                    self.try_add({"type": "office_chair", "space": space, "pos": at(mid + a, side * 0.9),
+                                  "rot": rot_of(-v * side)})
+        for typ, n in (("cabinet", 2), ("plant", 2)):
+            self.along_walls(space, typ, n, spread=[i["pos"] for i in self.items if i["space"] == space])
 
     def meeting(self, space):
         poly = self.P[space]
@@ -441,6 +487,18 @@ class Layout:
                         self.pits.append({"space": space, "geom": footprint(it), "depth": n * C.STAIR_RISE + 0.15})
                 return
 
+    def drawn_stair(self, space):
+        """Flights digitized from the plaque (Building B)."""
+        for direction, a, b, width in self.plan.flights_px[space]:
+            a, b = np.array(self.plan.to_m(*a)), np.array(self.plan.to_m(*b))
+            run = float(np.linalg.norm(b - a))
+            w = float(np.linalg.norm(np.array(self.plan.to_m(width, 0)) - np.array(self.plan.to_m(0, 0))))
+            n = max(3, round(run / C.STAIR_TREAD))
+            it = self.add({"type": "stair_flight", "space": space, "pos": (a + b) / 2, "rot": rot_of(b - a),
+                           "size": [w, run, n * C.STAIR_RISE], "dir": direction, "steps": n})
+            if direction == "down":
+                self.pits.append({"space": space, "geom": footprint(it), "depth": n * C.STAIR_RISE + 0.15})
+
     def elevator(self, space):
         for d in self.doors_of(space):
             nout = self.door_normal_out(d, self.P[space])
@@ -524,7 +582,7 @@ class Layout:
                   "z": C.STAGE_Z})
 
         # raked tiers: one per row, plus rings of steps around each door landing
-        radii = list(np.arange(C.HALL_ROW_R0, C.HALL_ROW_RMAX + 1e-9, C.HALL_ROW_PITCH))
+        radii = list(np.arange(C.HALL_ROW_R0, (self.plan.hall_row_rmax or C.HALL_ROW_RMAX) + 1e-9, C.HALL_ROW_PITCH))
         zk = [min(C.TIER_MAX, C.TIER_STEP * k) for k in range(len(radii))]
         half = C.HALL_ROW_PITCH / 2
         bands = [annulus(c, r - half, (r + half) if k < len(radii) - 1 else 200) for k, r in enumerate(radii)]
@@ -569,7 +627,7 @@ class Layout:
         for d in self.doors:
             p = np.array(d["pos"])
             along = unit(d["dir"])
-            if d["type"] == "Exit" or outline.exterior.distance(Point(p)) < 0.05:
+            if d["type"] in ("Exit", "Link") or outline.exterior.distance(Point(p)) < 0.05:
                 # doors in the outer wall: signs go on the inside of the building
                 nout = perp(along) if outline.contains(Point(p + perp(along) * 0.4)) else -perp(along)
             else:
@@ -580,7 +638,10 @@ class Layout:
             if d["type"] == "Exit":                  # a door frame around each building exit
                 self.add({"type": "door_frame", "space": side_space, "pos": p, "rot": rot_of(nout),
                           "size": [d["width"], 0.3, C.DOOR_HEIGHT]})
-            if d["type"] in ("Exit", "Stair Entry"):
+            if d["name"] in self.W.open_doors:       # no wall above an open stair: the sign hangs
+                self.add({"type": "hanging_sign", "space": side_space, "pos": p + nout * 0.1, "rot": rot_of(nout),
+                          "z": 2.35, "size": [0.8, 0.04, 0.28], "text": "EXIT", "style": "exit", "double": True})
+            elif d["type"] in ("Exit", "Stair Entry"):
                 self.on_wall(d, nout, 0, {"type": "sign", "z": 2.28, "size": [0.8, 0.02, 0.28], "text": "EXIT",
                                           "style": "exit"})
             if d["type"] == "Door":
@@ -593,7 +654,7 @@ class Layout:
                         self.on_wall(d, nout, sgn * off, {"type": "sign", "z": 1.42, "size": [w, 0.02, 0.16],
                                                           "text": text, "style": "room"})
                         break
-            if d["type"] == "Stair Entry" and d["name"] != "SE-EXT":
+            if d["type"] == "Stair Entry" and d["connects_to"] not in self.plan.outside:
                 for sgn in (1, -1):
                     off = d["width"] / 2 + 0.6
                     it = {"type": "extinguisher", "space": side_space, "rot": rot_of(nout),
@@ -603,7 +664,7 @@ class Layout:
 
         # wayfinding signs over each branch corridor that leaves the main spine
         lines = self.L.lines
-        spine = lines.set_index("name").geometry["Main Corridor Spine"]
+        spine = lines.set_index("name").geometry[self.plan.spine]
         access = lines[lines["type"] == "Door Access"]
         for _, row in lines[lines["type"] == "Branch Corridor"].iterrows():
             br = row.geometry
@@ -636,7 +697,7 @@ class Layout:
                           "size": [max(1.2, 0.09 * len(text) + 0.2), 0.04, 0.32], "text": text,
                           "style": "exit" if exit_here and not labels else "way", "double": True})
 
-        for space, nb, npl in (("North-East Lobby", 2, 2), ("East Lobby", 1, 1)):
+        for space, nb, npl in self.plan.lobbies:
             benches = self.along_walls(space, "bench", nb, net=True)
             self.along_walls(space, "plant", npl, net=True, spread=[b["pos"] for b in benches])
 
@@ -662,35 +723,37 @@ class Layout:
     def decor(self):
         """A touch of China: a row of red lanterns down the main corridor, lantern posts in the
         courtyards and an ink-wash mural on the lecture hall's corridor wall (original artwork)."""
-        spine = self.L.lines.set_index("name").geometry["Main Corridor Spine"]
+        spine = self.L.lines.set_index("name").geometry[self.plan.spine]
         y = spine.coords[0][1]
         x0, x1 = spine.bounds[0], spine.bounds[2]
         for x in np.arange(x0 + 3.0, x1 - 2.0, C.LANTERN_SPACING):
             space = self.space_at((x, y))
             if space:
                 self.add({"type": "lantern", "space": space, "pos": (x, y), "rot": 0.0, "z": C.LANTERN_Z})
-        for court in ("Courtyard (West)", "Courtyard (East)"):
+        for court in [n for n in self.plan.units if kind_of(n) == "courtyard"]:
             self.along_walls(court, "lantern_post", 2, spread=[i["pos"] for i in self.items if i["space"] == court])
-        # mural: centred on the corridor face of the lecture hall's south wall
-        hall = self.P["Lecture Hall A1"]
+        # mural: centred on the corridor face of the lecture hall's wall
+        hall = self.P[self.plan.hall]
         cs = list(hall.exterior.coords)
-        miny = hall.bounds[1]
-        a, b = next((p, q) for p, q in zip(cs[:-1], cs[1:]) if abs(p[1] - miny) < 1e-6 and abs(q[1] - miny) < 1e-6)
-        mid = np.array(((a[0] + b[0]) / 2, miny))
+        n = np.array((0.0, -1.0 if self.plan.mural_side == "south" else 1.0))
+        wy = hall.bounds[1] if n[1] < 0 else hall.bounds[3]
+        a, b = next((p, q) for p, q in zip(cs[:-1], cs[1:]) if abs(p[1] - wy) < 1e-6 and abs(q[1] - wy) < 1e-6)
+        mid = np.array(((a[0] + b[0]) / 2, wy))
         width = min(C.MURAL_W, abs(b[0] - a[0]) - 0.6)
-        d = {"pos": list(mid), "dir": [1.0, 0.0], "width": 0.0}
-        t = self.wall_face(mid, np.array((1.0, 0.0)), np.array((0.0, -1.0)), 0.0)
-        self.try_add({"type": "mural", "space": "Main Corridor", "pos": mid + np.array((0.0, -(t + 0.016))),
-                      "rot": rot_of(np.array((0.0, -1.0))), "z": C.MURAL_Z, "size": [width, 0.03, C.MURAL_H]})
+        t = self.wall_face(mid, np.array((1.0, 0.0)), n, 0.0)
+        self.try_add({"type": "mural", "space": self.plan.main_corridor, "pos": mid + n * (t + 0.016),
+                      "rot": rot_of(n), "z": C.MURAL_Z, "size": [width, 0.03, C.MURAL_H]})
 
     # =========================================================================
     def build(self):
         kind_fn = {"classroom": self.classroom, "meeting": self.meeting, "wc": self.wc, "elevator": self.elevator,
                    "electrical": self.electrical, "data": self.data, "courtyard": self.courtyard,
-                   "lecture_hall": self.lecture_hall}
-        for name in self.P.index[:29]:
+                   "lecture_hall": self.lecture_hall, "office": self.office}
+        for name in self.plan.units:
             k = kind_of(name)
-            if k == "stair":
+            if name in self.plan.flights_px:
+                self.drawn_stair(name)
+            elif k == "stair":
                 self.stair(name)
             elif k == "external_stair":
                 self.stair(name, external=True)
@@ -702,5 +765,5 @@ class Layout:
         return self
 
 
-def build_furniture(layers, walls):
-    return Layout(layers, walls).build()
+def build_furniture(layers, walls, extra_paths=()):
+    return Layout(layers, walls, extra_paths).build()

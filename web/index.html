@@ -3,39 +3,59 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Walkable 3D model of ECU Building A, 1st floor, generated from indoor vector data." />
-  <title>ECU Building A · 1st Floor — 3D</title>
+  <meta name="description" content="Walkable 3D model of the ECU campus: Buildings A and B, 1st floor, with routes between them, generated from indoor vector data. Student project." />
+  <meta property="og:title" content="ECU Campus · Buildings A and B, 1st floor" />
+  <meta property="og:description" content="Find any room, walk from one building to the other, and see the shortest way out. Generated from indoor vector data." />
+  <meta property="og:type" content="website" />
+  <title>ECU Campus · Buildings A and B, 1st Floor — 3D</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="theme-color" content="#1c5cab" />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
-<body>
+<body class="campus">
   <div id="app"></div>
 
   <header id="title">
     <img class="emblem" src="/emblem.svg" alt="" width="38" height="38" />
-    <h1>ECU Building A · 1st Floor</h1>
-    <p>Generated from indoor vector data · <button id="intro-replay" class="link">▶ how it's built (30 s film)</button></p>
+    <h1 data-a="ECU Building A · 1st Floor">ECU Campus · Buildings A and B, 1st Floor</h1>
+    <p>Generated from indoor vector data · <button id="intro-replay" class="link" data-a="▶ how it's built (30 s film)">▶ how it's built</button></p>
   </header>
 
   <div id="search" role="search">
-    <input id="search-input" type="search" placeholder="Take me to… (a109, hall, wc)" autocomplete="off"
-           aria-label="Find a room" aria-controls="search-results" />
-    <ul id="search-results" role="listbox" hidden></ul>
+    <div class="row campus-only" id="from-row">
+      <span class="tagline">From</span>
+      <input id="from-input" type="search" autocomplete="off" aria-label="Start of the route" aria-controls="from-results" />
+      <button id="swap" title="Swap start and destination" aria-label="Swap start and destination">⇅</button>
+      <ul id="from-results" role="listbox" hidden></ul>
+    </div>
+    <div class="row">
+      <span class="tagline campus-only">To</span>
+      <input id="search-input" type="search" placeholder="Room, hall, office… (b105, a1, wc)" autocomplete="off"
+             data-a-placeholder="Take me to… (a109, hall, wc)" data-a-label="Find a room"
+             aria-label="Destination of the route" aria-controls="search-results" />
+      <ul id="search-results" role="listbox" hidden></ul>
+    </div>
+    <div id="examples" class="campus-only" role="group" aria-label="Example routes"></div>
+  </div>
+
+  <div id="focus" class="campus-only" role="group" aria-label="Move the camera to">
+    <button data-focus="A" aria-pressed="false">Building A</button>
+    <button data-focus="campus" aria-pressed="true">Campus</button>
+    <button data-focus="B" aria-pressed="false">Building B</button>
   </div>
 
   <div id="route-panel" hidden>
     <span class="dot"></span>
-    <div><strong id="route-title"></strong><span id="route-meta"></span></div>
+    <div><strong id="route-title"></strong><span id="route-meta"></span><em id="route-via" hidden></em></div>
     <button id="route-clear" aria-label="Clear route">×</button>
   </div>
 
   <div id="evac-legend" hidden>
-    <strong>Walk to the nearest way out</strong>
+    <strong id="evac-title">Walk to the nearest way out</strong>
     <div class="bar"></div>
     <div class="ticks"><span id="evac-min"></span><span id="evac-max"></span></div>
     <div class="ways">
-      <span class="sub">Ways out: click one to block it (fire, works…)</span>
+      <span class="sub" id="ways-hint">Ways out: click one to block it (fire, works…)</span>
       <div id="ways-list"></div>
     </div>
     <p id="evac-impact"></p>
@@ -52,7 +72,8 @@
     </span>
     <button id="btn-cutaway" aria-pressed="false">Cutaway</button>
     <button id="btn-floors" aria-pressed="false">Floors: Realistic</button>
-    <button id="btn-stepfree" aria-pressed="false" title="Step-free routes: avoid stairs, use exits at ground level">♿ Step-free</button>
+    <button id="btn-stepfree" aria-pressed="false" title="Nearest elevator: everyday access, not a fire route"
+            data-a-title="Step-free routes: avoid stairs, use exits at ground level">♿ Step-free</button>
     <button id="btn-network" aria-pressed="false">Network</button>
     <button id="btn-evac" aria-pressed="false">Evacuation view</button>
     <button id="btn-labels" aria-pressed="true">Labels</button>
@@ -70,12 +91,13 @@
     <dl>
       <dt>Area</dt><dd id="card-area"></dd>
       <dt>Seats</dt><dd id="card-seats"></dd>
-      <dt>Nearest way out</dt><dd id="card-exit"></dd>
+      <dt id="card-exit-label">Nearest way out</dt><dd id="card-exit"></dd>
     </dl>
     <div class="actions">
       <button id="card-enter" class="primary">Enter</button>
       <button id="card-exit-route">Route to nearest exit</button>
       <button id="card-take">Take me here</button>
+      <button id="card-start" class="campus-only">Start from here</button>
     </div>
   </section>
 
@@ -103,6 +125,61 @@
     <div class="sheet">
       <button class="close" id="about-close" aria-label="Close">×</button>
       <h2 id="about-title">About this model</h2>
+      <div class="campus-only">
+      <p class="lead">The 1st floor of ECU <strong>Buildings A and B</strong> and the links between them, as a walkable 3D campus
+        <strong>generated automatically from indoor vector data</strong>. Building B was added with the same pipeline as Building A:
+        new data, not new 3D modelling.</p>
+
+      <h3>The pipeline</h3>
+      <ol class="pipeline">
+        <li><span>1</span>Photos of the two wall plaques, perspective-corrected</li>
+        <li><span>2</span>Digitized vectors, both buildings in one grid in meters</li>
+        <li><span>3</span><div>GIS layers: <b data-n="polygons"></b> polygons · <b data-n="lines"></b> lines · <b data-n="points"></b> points, checked for validity and topology</div></li>
+        <li><span>4</span>Walls with door gaps, glazing, furniture, tiers and one connected walking network</li>
+        <li><span>5</span><div>This walkable 3D campus (three.js): watch it with <strong>▶ how it's built</strong> under the title</div></li>
+      </ol>
+
+      <h3>What it answers</h3>
+      <ul>
+        <li><strong>How do I get there?</strong> Choose a start and a destination in either building. The shortest route is computed in
+          the browser on a network of <span data-n="nodes"></span> nodes and <span data-n="edges"></span> edges, and the panel says which link it crosses.</li>
+        <li><strong>Where is the nearest way out?</strong> There are <span data-n="waysOut"></span> (stairs and exits). The average walk from a room
+          is <strong><span data-n="evacMean"></span> m</strong>; the longest is <strong data-n="longest"></strong>.</li>
+        <li><strong>What if one is blocked?</strong> In the <em>Evacuation view</em>, block any of them: distances, colours and routes update at once.
+          The simulation then sends people from their seats to the nearest open way out (free flow, about 1.3 m/s, no congestion
+          modelled: the times are lower bounds, not a safety assessment).</li>
+        <li><strong>Where is the nearest elevator?</strong> <em>♿ Step-free</em> leads to the nearest of the <span data-n="elevators"></span> elevators
+          (<span data-n="elevatorMean"></span> m on average). This is everyday access, <strong>not a fire route</strong>.</li>
+      </ul>
+
+      <h3>What is measured and what is estimated</h3>
+      <p>The rooms, corridors, doors and stairs come from the two plaques. These parts are <strong>estimated</strong>:</p>
+      <ul>
+        <li><strong>Scale</strong> of both plans (the plaques have no scale bar): 0.06 m per pixel for Building A; Building B is scaled to the same width.</li>
+        <li><strong>Position of Building B</strong>: north of A, with an assumed gap of 10 m.</li>
+        <li><strong>The links</strong> (<span data-n="linkNames"></span>): placed from a student's description. Only the start of the West Link is on a plaque.</li>
+        <li><strong>Heights</strong>: walls 3.2 m, lecture halls 4.5 m, doors 2.2 m. Nothing was measured on site.</li>
+        <li><strong>Interiors</strong>: a plausible university fit-out placed by rules, not a survey. Windows are placed by rule too.</li>
+        <li><strong>Everything below and around the floor</strong>: the plaza, columns, bases, trees, the light ring of the rotunda and the steps at
+          Building A's exits are decoration. The real ground floor was not surveyed, so no rooms are drawn there.</li>
+      </ul>
+      <p>One floor only: stairs and elevators are end points of the network. Courtyards are open-air and not on it.</p>
+
+      <h3>Controls</h3>
+      <ul>
+        <li><strong>Overview:</strong> drag to orbit, scroll to zoom, click a room for its card.</li>
+        <li><strong>Walk:</strong> WASD / arrows, Shift to run, mouse to look, E nearest exit, F find, V first / third person, Esc back.
+          On a phone: left thumb moves, right thumb looks.</li>
+      </ul>
+
+      <h3>Credits</h3>
+      <p>Floor plans: wall plaques of the Faculty of Humanities Surveying Project, by the <strong>Alpha Geo Team</strong> (Building A) and
+        the <strong>Mapping Legends Team</strong> (Building B).<br />
+        3D project: <strong>Mohamed Soliman Dawood</strong> · Data Science, ECU. Python (GeoPandas · Shapely · NetworkX) and three.js.<br />
+        The seal emblem, the ink-wash murals and the lanterns are original artwork made for this project.<br />
+        <em>Student project: not an official university website.</em> · <a href="?building=a">Building A only (first version)</a></p>
+      </div>
+      <div class="a-only">
       <p class="lead">ECU Building A, 1st floor, as a walkable 3D model <strong>generated automatically from indoor vector data</strong>.
         Nothing was modelled by hand: another floor or building means new data, not new 3D work.</p>
 
@@ -158,13 +235,15 @@
         3D with three.js. Source plan: the "1st Floor Building A" wall plaque.<br />
         The seal emblem, the ink-wash mural and the lanterns are original artwork made for this project.<br />
         <em>Student project: not an official university website.</em></p>
+      </div>
     </div>
   </div>
 
-  <div id="film" hidden role="dialog" aria-modal="true" aria-label="How it's built: a 30-second film">
+  <div id="film" hidden role="dialog" aria-modal="true" aria-label="How it's built: the film">
     <div class="film-box">
       <button class="close" id="film-close" aria-label="Close the film">×</button>
       <video id="film-video" controls playsinline preload="none"></video>
+      <p id="film-missing" hidden>The film could not be loaded.</p>
       <p class="film-note">Rendered in Blender from the same data as this site · <button id="film-intro" class="link">▶ or replay the live 3D intro</button></p>
     </div>
   </div>
@@ -176,8 +255,9 @@
   </div>
   <div id="intro-title" hidden>
     <img src="/emblem.svg" alt="" width="64" height="64" />
-    <h2>ECU Building A · 1st Floor</h2>
-    <p>Generated from indoor vector data</p>
+    <h2 data-a="ECU Building A · 1st Floor">ECU Campus</h2>
+    <p class="campus-only">Buildings A and B · 1st Floor</p>
+    <p class="a-only">Generated from indoor vector data</p>
   </div>
   <button id="intro-skip" hidden>Skip intro ›</button>
 
@@ -185,18 +265,21 @@
     <div class="ink"></div>
     <div class="panel">
       <img src="/emblem.svg" alt="" width="84" height="84" />
-      <h2>ECU Building A · 1st Floor</h2>
-      <p>A walkable 3D building, generated automatically from indoor vector data.<br />
+      <h2 data-a="ECU Building A · 1st Floor">ECU Campus</h2>
+      <p class="campus-only"><strong>Buildings A and B, 1st Floor</strong><br />
+        Two buildings in walkable 3D, generated automatically from indoor vector data.<br />
+        Find any room · cross from one building to the other · see the shortest way out.</p>
+      <p class="a-only">A walkable 3D building, generated automatically from indoor vector data.<br />
         Find any room · walk through it · see the shortest way out.</p>
       <button id="start-go">▶ Start</button>
       <button id="start-skip" class="link">Skip the intro ›</button>
-      <small>Plays full screen · about 16 seconds · student project</small>
+      <small data-a="Plays full screen · about 16 seconds · student project">Plays full screen · about 21 seconds · student project</small>
     </div>
   </div>
 
   <div id="loading">
     <div class="box">
-      <strong>ECU Building A · 1st Floor</strong>
+      <strong data-a="ECU Building A · 1st Floor">ECU Campus · Buildings A and B</strong>
       <div class="track"><div id="loading-bar"></div></div>
       <span id="loading-text">Loading building data…</span>
     </div>

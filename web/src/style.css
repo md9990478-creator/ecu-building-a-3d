@@ -293,3 +293,79 @@ body.starting #labels, body.starting #toolbar, body.starting #search, body.start
 #film .film-note { margin: 10px 0 0; color: #b9b2a3; font-size: 13px; text-align: center; }
 #film .link { font: inherit; color: #f0d79a; background: none; border: 0; cursor: pointer; padding: 0; }
 @media (max-width: 560px) { #film .close { top: -44px; right: 4px; } #film .film-note { font-size: 12px; } }
+
+/* ---- campus: Buildings A and B ------------------------------------------------ */
+body.campus .a-only, body:not(.campus) .campus-only { display: none !important; }
+#search .row { position: relative; }
+body.campus #search { width: min(292px, calc(100vw - 28px)); display: grid; gap: 6px; z-index: 2; }
+body.campus #search .row { display: grid; grid-template-columns: 46px 1fr; align-items: center; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 9px; backdrop-filter: blur(6px); }
+body.campus #from-row { grid-template-columns: 46px 1fr 34px !important; }
+body.campus #search .row:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(168, 25, 46, 0.14); }
+#search .tagline { padding-left: 12px; font-size: 12px; font-weight: 650; color: var(--accent); }
+body.campus #search input { border: 0; background: none; backdrop-filter: none; padding: 9px 8px; outline: none; min-width: 0; text-overflow: ellipsis; }
+body.campus #search input::placeholder { color: #5f6670; opacity: 1; }
+body.campus #search ul { position: absolute; left: -1px; right: -1px; top: 100%; z-index: 4; }
+body.campus #search li { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+#search li .tag { font-size: 11px; color: var(--muted); white-space: nowrap; }
+#swap { border: 0; background: none; font: inherit; font-size: 16px; color: var(--muted); cursor: pointer; padding: 6px 0; }
+#swap:hover { color: var(--accent); }
+#examples { display: flex; flex-wrap: wrap; gap: 5px; }
+#examples button { font: inherit; font-size: 12px; padding: 5px 9px; border-radius: 999px; cursor: pointer; color: var(--ink);
+  border: 1px solid rgba(168, 25, 46, 0.35); background: var(--panel); }
+#examples button:hover { background: var(--accent); color: #fff; }
+body.walking #from-row, body.walking #examples, body.walking #focus, body.intro #focus, body.evac #examples { display: none !important; }
+body.campus #start .panel { max-width: 780px; }
+body.starting #focus { visibility: hidden; }
+
+#focus { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; padding: 4px; gap: 2px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 999px; backdrop-filter: blur(6px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12); }
+#focus button { font: inherit; font-size: 14px; font-weight: 600; padding: 9px 18px; border: 0; border-radius: 999px; background: none;
+  color: var(--ink); cursor: pointer; white-space: nowrap; }
+#focus button:hover { background: rgba(168, 25, 46, 0.08); }
+#focus button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+body.campus #route-clear { margin-left: auto; }
+body.campus #hud-space { white-space: nowrap; }
+#route-via { display: block; width: fit-content; margin-top: 4px; padding: 2px 9px; border-radius: 999px; font-style: normal; font-size: 12px;
+  font-weight: 650; color: #6d4b00; background: #ffe9b8; }
+body.campus #route-panel strong { font-size: 16px; }
+body.campus #minimap { width: 208px; }
+body.campus #hud-actions { bottom: 262px; }
+body.campus #evac-legend { top: 176px; width: 292px; max-height: calc(100vh - 190px); overflow: auto; }
+body.campus.evac #room-card { left: 320px; }
+#ways-list .group { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; margin-bottom: 6px; }
+#ways-list .group .sub { width: 100%; margin: 0; font-weight: 650; color: var(--ink); }
+#sim-start:disabled { opacity: 0.45; cursor: not-allowed; }
+.label-building { font-size: 15px; font-weight: 700; padding: 5px 13px; background: var(--accent); color: #fff; border-color: var(--gold); }
+.label-rotunda { font-size: 13px; border-color: var(--gold); }
+.label.pinned { background: #1f2328; color: #fff; font-size: 13px; }
+#film-missing { color: #fff; text-align: center; padding: 60px 20px; margin: 0; }
+#intro-title p + p { margin-top: 4px; }
+
+@media (min-width: 561px) and (max-width: 1400px) {
+  /* smaller laptops: the toolbar wraps beside the title, and the route panel moves below it */
+  body.campus:not(.walking) #toolbar { max-width: calc(100vw - 470px); }
+  body.campus:not(.walking) #route-panel { top: 100px; }
+  body.campus.evac #focus { left: calc(50% + 150px); }
+  body.campus.evac #room-card { bottom: 78px; }
+}
+@media (max-width: 560px) {
+  body.campus #search { width: calc(100vw - 20px); top: 70px; gap: 4px; }
+  body.campus.walking #search { top: 10px; }
+  body.campus #intro-caption { width: calc(100vw - 28px); }
+  body.campus #title h1 { font-size: 13px; }
+  body.campus #title { right: 10px; padding-left: 58px; }
+  #focus { bottom: 54px; }
+  #focus button { padding: 8px 14px; font-size: 13px; }
+  body.campus #minimap { bottom: 106px !important; width: 116px; }
+  body.campus #room-card { bottom: 106px !important; width: calc(100vw - 146px); max-height: 46vh; overflow: auto; }
+  body.campus.walking #minimap { bottom: 64px !important; }
+  body.campus:not(.walking) #route-panel { top: 190px; }
+  body.campus #evac-legend { top: 154px; width: calc(100vw - 20px); max-height: 40vh; }
+  body.campus.evac #room-card { left: 10px; }
+  body.campus.evac:not(.walking) #route-panel { display: none; }
+  body.campus #hud-actions { bottom: auto; }
+}

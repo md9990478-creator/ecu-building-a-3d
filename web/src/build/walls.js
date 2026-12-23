@@ -45,11 +45,16 @@ export function buildWalls(scene, frame) {
     group.add(mesh);
     meshes[name] = mesh;
   }
-  const glass = new THREE.Mesh(mergeGeometries(scene.glass.map((g) => prism(g, frame, g.base || 0, g.height))), mats.glass);
-  glass.name = 'glass';
-  glass.renderOrder = 3;
-  group.add(glass);
-  meshes.glass = glass;
+  // the glass balustrades of the links are only 1 m high, so they keep their height in Cutaway
+  const isRail = (g) => g.kind === 'balustrade';
+  for (const [name, list] of [['glass', scene.glass.filter((g) => !isRail(g))], ['balustrade', scene.glass.filter(isRail)]]) {
+    if (!list.length) continue;
+    const mesh = new THREE.Mesh(mergeGeometries(list.map((g) => prism(g, frame, g.base || 0, g.height))), mats.glass);
+    mesh.name = name;
+    mesh.renderOrder = 3;
+    group.add(mesh);
+    meshes[name] = mesh;
+  }
 
   // Cutaway: walls scale down to CONFIG.cutawayHeight (lintels and the top band hide)
   let current = 1;
@@ -64,10 +69,10 @@ export function buildWalls(scene, frame) {
       const step = dt / CONFIG.cutawaySeconds;
       current = target < current ? Math.max(target, current - step) : Math.min(target, current + step);
       for (const [name, m] of Object.entries(meshes)) {
-        if (name === 'railing') continue;
+        if (name === 'railing' || name === 'balustrade') continue;
         m.scale.y = current;
       }
-      meshes.lintel.visible = meshes.lintelTop.visible = current > 0.99;
+      for (const n of ['lintel', 'lintelTop']) if (meshes[n]) meshes[n].visible = current > 0.99;
       return true;
     },
   };

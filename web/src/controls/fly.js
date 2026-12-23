@@ -12,6 +12,7 @@ export function createFly(camera) {
     to(to, target, seconds) {
       dummy.position.copy(to);
       dummy.lookAt(target);
+      job?.resolve();                        // a new flight replaces the current one
       return new Promise((resolve) => {
         job = {
           p0: camera.position.clone(), q0: camera.quaternion.clone(),
