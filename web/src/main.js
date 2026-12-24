@@ -351,7 +351,9 @@ async function start() {
     overview.flyTo(overview.fit(r.points.flatMap((p) => [frame.toThree(p[0], p[1], 0), frame.toThree(p[0], p[1], 6)]), K.routeDir, { margin: 0.84, minDistance: 42, inset: inset(true) }));
   }
 
+  let autoRoute = false;            // the route the Step-free button showed by itself
   function routeToExit(fromSpace) {
+    if (fromSpace) autoRoute = false;
     query = { kind: 'exit', fromSpace };
     const r = graph.toNearestExit(from(fromSpace));
     const start = mode === 'walk' ? 'from here' : `from ${fromSpace ? fromSpace.name : 'the main entrance'}`;
@@ -362,6 +364,7 @@ async function start() {
   }
   const stepNote = (r) => (graph.stepFree ? ` · step-free, narrowest door ${r.narrowest?.toFixed(1) ?? '—'} m` : '');
   function takeMeTo(space) {
+    autoRoute = false;
     query = { kind: 'to', space };
     if (graph.stepFree && (space.kind === 'stair' || space.kind === 'external_stair')) {
       showRoute(null, 'to', `♿ ${space.name}`, campus ? 'Not step-free: this is a stair. Use an elevator instead.' : 'Not step-free: this is a stair. Use an exit or an elevator instead.');
@@ -383,7 +386,7 @@ async function start() {
     showRoute(r, 'to', `${graph.stepFree ? '♿ ' : ''}${round1(r.length).toFixed(1)} m to ${space.name}`, `≈ ${walkTime(r.length, R.walkingSpeed)} walk · ${start}${stepNote(r)}`);
     return r;
   }
-  function clearRoute() { query = null; routeView.clear(); minimap.setRoute(null); labels.pin([]); $('route-panel').hidden = true; if (campus) search.input.value = ''; }
+  function clearRoute() { autoRoute = false; query = null; routeView.clear(); minimap.setRoute(null); labels.pin([]); $('route-panel').hidden = true; if (campus) search.input.value = ''; }
   $('route-clear').addEventListener('click', clearRoute);
   $('card-exit-route').addEventListener('click', () => { if (card.space) { routeToExit(card.space); frameRoute(); } });
   $('card-take').addEventListener('click', () => { if (card.space) { takeMeTo(card.space); frameRoute(); } });
@@ -599,7 +602,11 @@ async function start() {
     $('btn-stepfree').setAttribute('aria-pressed', String(on));
     sim.stop();
     refreshEvac();
-    if (query) (query.kind === 'exit' ? routeToExit(query.fromSpace) : takeMeTo(query.space));
+    // campus: with no route on screen the button would change nothing visible, so show the way to
+    // the nearest elevator, and take it away again when the button is switched off
+    if (campus && on && !query) { routeToExit(startSpace); autoRoute = true; frameRoute(); }
+    else if (campus && !on && autoRoute) clearRoute();
+    else if (query) (query.kind === 'exit' ? routeToExit(query.fromSpace) : takeMeTo(query.space));
   }
   $('btn-stepfree').addEventListener('click', () => setStepFree(!graph.stepFree));
 
